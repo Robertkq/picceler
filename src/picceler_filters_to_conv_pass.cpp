@@ -134,14 +134,14 @@ Result<KernelData> calculateEmbossKernel(EmbossOp op, EmbossOpAdaptor adaptor) {
 }
 
 void emitRuntimeRadiusBoundsCheck(mlir::ConversionPatternRewriter &rewriter, mlir::Location loc, mlir::Value radius) {
-  mlir::Value tooSmall = rewriter.create<mlir::arith::CmpIOp>(loc, mlir::arith::CmpIPredicate::slt, radius,
-                                                               createIntConstant(rewriter, loc, 1));
-  mlir::Value tooLarge = rewriter.create<mlir::arith::CmpIOp>(loc, mlir::arith::CmpIPredicate::sgt, radius,
-                                                               createIntConstant(rewriter, loc, 500));
-  mlir::Value outOfRange = rewriter.create<mlir::arith::OrIOp>(loc, tooSmall, tooLarge);
-  auto ifOutOfRange = rewriter.create<mlir::scf::IfOp>(loc, outOfRange, /*withElseRegion=*/false);
+  mlir::Value tooSmall = mlir::arith::CmpIOp::create(rewriter, loc, mlir::arith::CmpIPredicate::slt, radius,
+                                                     createIntConstant(rewriter, loc, 1));
+  mlir::Value tooLarge = mlir::arith::CmpIOp::create(rewriter, loc, mlir::arith::CmpIPredicate::sgt, radius,
+                                                     createIntConstant(rewriter, loc, 500));
+  mlir::Value outOfRange = mlir::arith::OrIOp::create(rewriter, loc, tooSmall, tooLarge);
+  auto ifOutOfRange = mlir::scf::IfOp::create(rewriter, loc, outOfRange, /*withElseRegion=*/false);
   rewriter.setInsertionPointToStart(ifOutOfRange.thenBlock());
-  rewriter.create<mlir::func::CallOp>(loc, "abort", mlir::TypeRange{}, mlir::ValueRange{});
+  mlir::func::CallOp::create(rewriter, loc, "abort", mlir::TypeRange{}, mlir::ValueRange{});
   rewriter.setInsertionPointAfter(ifOutOfRange);
 }
 
@@ -153,22 +153,22 @@ Result<mlir::Value> buildBoxBlurKernelDynamic(BoxBlurOp op, BoxBlurOpAdaptor ada
 
   emitRuntimeRadiusBoundsCheck(rewriter, loc, radius);
 
-  mlir::Value doubleRadius = rewriter.create<mlir::arith::AddIOp>(loc, radius, radius);
-  mlir::Value sizeI64 = rewriter.create<mlir::arith::AddIOp>(loc, doubleRadius, createIntConstant(rewriter, loc, 1));
-  mlir::Value sizeIndex = rewriter.create<mlir::arith::IndexCastOp>(loc, indexType, sizeI64);
+  mlir::Value doubleRadius = mlir::arith::AddIOp::create(rewriter, loc, radius, radius);
+  mlir::Value sizeI64 = mlir::arith::AddIOp::create(rewriter, loc, doubleRadius, createIntConstant(rewriter, loc, 1));
+  mlir::Value sizeIndex = mlir::arith::IndexCastOp::create(rewriter, loc, indexType, sizeI64);
 
   auto kDynamic = mlir::ShapedType::kDynamic;
-  auto kernelMemref = rewriter.create<mlir::memref::AllocOp>(loc, mlir::MemRefType::get({kDynamic, kDynamic}, f64Type),
-                                                              mlir::ValueRange{sizeIndex, sizeIndex});
+  auto kernelMemref = mlir::memref::AllocOp::create(rewriter, loc, mlir::MemRefType::get({kDynamic, kDynamic}, f64Type),
+                                                    mlir::ValueRange{sizeIndex, sizeIndex});
 
-  mlir::Value sizeF64 = rewriter.create<mlir::arith::SIToFPOp>(loc, f64Type, sizeI64);
-  mlir::Value area = rewriter.create<mlir::arith::MulFOp>(loc, sizeF64, sizeF64);
-  mlir::Value uniformWeight = rewriter.create<mlir::arith::DivFOp>(loc, createFloatConstant(rewriter, loc, 1.0), area);
+  mlir::Value sizeF64 = mlir::arith::SIToFPOp::create(rewriter, loc, f64Type, sizeI64);
+  mlir::Value area = mlir::arith::MulFOp::create(rewriter, loc, sizeF64, sizeF64);
+  mlir::Value uniformWeight = mlir::arith::DivFOp::create(rewriter, loc, createFloatConstant(rewriter, loc, 1.0), area);
 
   auto fillLoop = createAffineParallel(rewriter, loc, {sizeIndex, sizeIndex});
   rewriter.setInsertionPointToStart(fillLoop.getBody());
-  rewriter.create<mlir::memref::StoreOp>(loc, uniformWeight, kernelMemref.getResult(),
-                                         mlir::ValueRange{fillLoop.getIVs()[0], fillLoop.getIVs()[1]});
+  mlir::memref::StoreOp::create(rewriter, loc, uniformWeight, kernelMemref.getResult(),
+                                mlir::ValueRange{fillLoop.getIVs()[0], fillLoop.getIVs()[1]});
   rewriter.setInsertionPointAfter(fillLoop);
 
   return kernelMemref.getResult();
@@ -183,24 +183,24 @@ Result<mlir::Value> buildGaussianKernelDynamic(GaussianBlurOp op, GaussianBlurOp
 
   emitRuntimeRadiusBoundsCheck(rewriter, loc, radius);
 
-  mlir::Value doubleRadius = rewriter.create<mlir::arith::AddIOp>(loc, radius, radius);
-  mlir::Value sizeI64 = rewriter.create<mlir::arith::AddIOp>(loc, doubleRadius, createIntConstant(rewriter, loc, 1));
-  mlir::Value sizeIndex = rewriter.create<mlir::arith::IndexCastOp>(loc, indexType, sizeI64);
-  mlir::Value radiusIndex = rewriter.create<mlir::arith::IndexCastOp>(loc, indexType, radius);
+  mlir::Value doubleRadius = mlir::arith::AddIOp::create(rewriter, loc, radius, radius);
+  mlir::Value sizeI64 = mlir::arith::AddIOp::create(rewriter, loc, doubleRadius, createIntConstant(rewriter, loc, 1));
+  mlir::Value sizeIndex = mlir::arith::IndexCastOp::create(rewriter, loc, indexType, sizeI64);
+  mlir::Value radiusIndex = mlir::arith::IndexCastOp::create(rewriter, loc, indexType, radius);
 
   auto kDynamic = mlir::ShapedType::kDynamic;
-  auto kernelMemref = rewriter.create<mlir::memref::AllocOp>(loc, mlir::MemRefType::get({kDynamic, kDynamic}, f64Type),
-                                                              mlir::ValueRange{sizeIndex, sizeIndex});
+  auto kernelMemref = mlir::memref::AllocOp::create(rewriter, loc, mlir::MemRefType::get({kDynamic, kDynamic}, f64Type),
+                                                    mlir::ValueRange{sizeIndex, sizeIndex});
 
-  mlir::Value radiusF64 = rewriter.create<mlir::arith::SIToFPOp>(loc, f64Type, radius);
+  mlir::Value radiusF64 = mlir::arith::SIToFPOp::create(rewriter, loc, f64Type, radius);
   mlir::Value halvedRadius =
-      rewriter.create<mlir::arith::DivFOp>(loc, radiusF64, createFloatConstant(rewriter, loc, 2.0));
+      mlir::arith::DivFOp::create(rewriter, loc, radiusF64, createFloatConstant(rewriter, loc, 2.0));
   mlir::Value sigma =
-      rewriter.create<mlir::arith::MaximumFOp>(loc, halvedRadius, createFloatConstant(rewriter, loc, 0.5));
-  mlir::Value sigmaSq = rewriter.create<mlir::arith::MulFOp>(loc, sigma, sigma);
-  mlir::Value twoSigmaSq = rewriter.create<mlir::arith::MulFOp>(loc, createFloatConstant(rewriter, loc, 2.0), sigmaSq);
-  mlir::Value normalizer = rewriter.create<mlir::arith::MulFOp>(
-      loc, createFloatConstant(rewriter, loc, 2.0 * std::numbers::pi), sigmaSq);
+      mlir::arith::MaximumFOp::create(rewriter, loc, halvedRadius, createFloatConstant(rewriter, loc, 0.5));
+  mlir::Value sigmaSq = mlir::arith::MulFOp::create(rewriter, loc, sigma, sigma);
+  mlir::Value twoSigmaSq = mlir::arith::MulFOp::create(rewriter, loc, createFloatConstant(rewriter, loc, 2.0), sigmaSq);
+  mlir::Value normalizer =
+      mlir::arith::MulFOp::create(rewriter, loc, createFloatConstant(rewriter, loc, 2.0 * std::numbers::pi), sigmaSq);
 
   auto sumLoop = createAffineParallel(rewriter, loc, {sizeIndex, sizeIndex}, mlir::TypeRange{f64Type},
                                       {mlir::arith::AtomicRMWKind::addf});
@@ -209,22 +209,23 @@ Result<mlir::Value> buildGaussianKernelDynamic(GaussianBlurOp op, GaussianBlurOp
   mlir::Value kRow = sumLoop.getIVs()[0];
   mlir::Value kCol = sumLoop.getIVs()[1];
 
-  mlir::Value dy = rewriter.create<mlir::arith::SubIOp>(loc, kRow, radiusIndex);
-  mlir::Value dx = rewriter.create<mlir::arith::SubIOp>(loc, kCol, radiusIndex);
-  mlir::Value dyF64 = rewriter.create<mlir::arith::SIToFPOp>(
-      loc, f64Type, rewriter.create<mlir::arith::IndexCastOp>(loc, i64Type, dy));
-  mlir::Value dxF64 = rewriter.create<mlir::arith::SIToFPOp>(
-      loc, f64Type, rewriter.create<mlir::arith::IndexCastOp>(loc, i64Type, dx));
+  mlir::Value dy = mlir::arith::SubIOp::create(rewriter, loc, kRow, radiusIndex);
+  mlir::Value dx = mlir::arith::SubIOp::create(rewriter, loc, kCol, radiusIndex);
+  mlir::Value dyF64 = mlir::arith::SIToFPOp::create(rewriter, loc, f64Type,
+                                                    mlir::arith::IndexCastOp::create(rewriter, loc, i64Type, dy));
+  mlir::Value dxF64 = mlir::arith::SIToFPOp::create(rewriter, loc, f64Type,
+                                                    mlir::arith::IndexCastOp::create(rewriter, loc, i64Type, dx));
 
-  mlir::Value distSq = rewriter.create<mlir::arith::AddFOp>(loc, rewriter.create<mlir::arith::MulFOp>(loc, dyF64, dyF64),
-                                                             rewriter.create<mlir::arith::MulFOp>(loc, dxF64, dxF64));
+  mlir::Value distSq =
+      mlir::arith::AddFOp::create(rewriter, loc, mlir::arith::MulFOp::create(rewriter, loc, dyF64, dyF64),
+                                  mlir::arith::MulFOp::create(rewriter, loc, dxF64, dxF64));
   mlir::Value exponent =
-      rewriter.create<mlir::arith::DivFOp>(loc, rewriter.create<mlir::arith::NegFOp>(loc, distSq), twoSigmaSq);
-  mlir::Value expVal = rewriter.create<mlir::math::ExpOp>(loc, exponent);
-  mlir::Value rawWeight = rewriter.create<mlir::arith::DivFOp>(loc, expVal, normalizer);
+      mlir::arith::DivFOp::create(rewriter, loc, mlir::arith::NegFOp::create(rewriter, loc, distSq), twoSigmaSq);
+  mlir::Value expVal = mlir::math::ExpOp::create(rewriter, loc, exponent);
+  mlir::Value rawWeight = mlir::arith::DivFOp::create(rewriter, loc, expVal, normalizer);
 
-  rewriter.create<mlir::memref::StoreOp>(loc, rawWeight, kernelMemref.getResult(), mlir::ValueRange{kRow, kCol});
-  rewriter.create<mlir::affine::AffineYieldOp>(loc, mlir::ValueRange{rawWeight});
+  mlir::memref::StoreOp::create(rewriter, loc, rawWeight, kernelMemref.getResult(), mlir::ValueRange{kRow, kCol});
+  mlir::affine::AffineYieldOp::create(rewriter, loc, mlir::ValueRange{rawWeight});
 
   rewriter.setInsertionPointAfter(sumLoop);
   mlir::Value sum = sumLoop.getResult(0);
@@ -234,9 +235,9 @@ Result<mlir::Value> buildGaussianKernelDynamic(GaussianBlurOp op, GaussianBlurOp
 
   mlir::Value nRow = normalizeLoop.getIVs()[0];
   mlir::Value nCol = normalizeLoop.getIVs()[1];
-  mlir::Value raw = rewriter.create<mlir::memref::LoadOp>(loc, kernelMemref.getResult(), mlir::ValueRange{nRow, nCol});
-  mlir::Value normalized = rewriter.create<mlir::arith::DivFOp>(loc, raw, sum);
-  rewriter.create<mlir::memref::StoreOp>(loc, normalized, kernelMemref.getResult(), mlir::ValueRange{nRow, nCol});
+  mlir::Value raw = mlir::memref::LoadOp::create(rewriter, loc, kernelMemref.getResult(), mlir::ValueRange{nRow, nCol});
+  mlir::Value normalized = mlir::arith::DivFOp::create(rewriter, loc, raw, sum);
+  mlir::memref::StoreOp::create(rewriter, loc, normalized, kernelMemref.getResult(), mlir::ValueRange{nRow, nCol});
 
   rewriter.setInsertionPointAfter(normalizeLoop);
 
@@ -248,20 +249,20 @@ Result<mlir::Value> buildSharpenKernelDynamic(SharpenOp op, SharpenOpAdaptor ada
   mlir::Value strength = adaptor.getValue();
   auto f64Type = rewriter.getF64Type();
 
-  mlir::Value strengthF64 = rewriter.create<mlir::arith::SIToFPOp>(loc, f64Type, strength);
+  mlir::Value strengthF64 = mlir::arith::SIToFPOp::create(rewriter, loc, f64Type, strength);
   mlir::Value strengthNorm =
-      rewriter.create<mlir::arith::DivFOp>(loc, strengthF64, createFloatConstant(rewriter, loc, 25.0));
-  mlir::Value center = rewriter.create<mlir::arith::AddFOp>(
-      loc, createFloatConstant(rewriter, loc, 1.0),
-      rewriter.create<mlir::arith::MulFOp>(loc, createFloatConstant(rewriter, loc, 4.0), strengthNorm));
-  mlir::Value neighbor = rewriter.create<mlir::arith::NegFOp>(loc, strengthNorm);
+      mlir::arith::DivFOp::create(rewriter, loc, strengthF64, createFloatConstant(rewriter, loc, 25.0));
+  mlir::Value center = mlir::arith::AddFOp::create(
+      rewriter, loc, createFloatConstant(rewriter, loc, 1.0),
+      mlir::arith::MulFOp::create(rewriter, loc, createFloatConstant(rewriter, loc, 4.0), strengthNorm));
+  mlir::Value neighbor = mlir::arith::NegFOp::create(rewriter, loc, strengthNorm);
   mlir::Value zero = createFloatConstant(rewriter, loc, 0.0);
 
-  auto kernelMemref = rewriter.create<mlir::memref::AllocaOp>(loc, mlir::MemRefType::get({3, 3}, f64Type));
+  auto kernelMemref = mlir::memref::AllocaOp::create(rewriter, loc, mlir::MemRefType::get({3, 3}, f64Type));
 
-  auto idx = [&](int64_t v) { return rewriter.create<mlir::arith::ConstantIndexOp>(loc, v); };
+  auto idx = [&](int64_t v) { return mlir::arith::ConstantIndexOp::create(rewriter, loc, v); };
   auto store = [&](int64_t r, int64_t c, mlir::Value val) {
-    rewriter.create<mlir::memref::StoreOp>(loc, val, kernelMemref.getResult(), mlir::ValueRange{idx(r), idx(c)});
+    mlir::memref::StoreOp::create(rewriter, loc, val, kernelMemref.getResult(), mlir::ValueRange{idx(r), idx(c)});
   };
 
   store(0, 0, zero);
@@ -307,7 +308,7 @@ template <typename OpTy> struct FixedKernelFilterPattern : mlir::OpConversionPat
     auto dataAttr = mlir::DenseElementsAttr::get(tensorType, llvm::ArrayRef(kData.values()));
 
     auto kernelType = picceler::KernelType::get(op.getContext(), kData.rows(), kData.cols());
-    auto kernelOp = rewriter.create<picceler::KernelConstOp>(loc, kernelType, dataAttr);
+    auto kernelOp = picceler::KernelConstOp::create(rewriter, loc, kernelType, dataAttr);
 
     rewriter.replaceOpWithNewOp<ConvolutionOp>(op, op.getType(), input, kernelOp.getResult());
 
@@ -361,7 +362,7 @@ template <typename OpTy> struct ParameterizedFilterPattern : mlir::OpConversionP
       auto dataAttr = mlir::DenseElementsAttr::get(tensorType, llvm::ArrayRef(kData.values()));
 
       auto kernelType = picceler::KernelType::get(op.getContext(), kData.rows(), kData.cols());
-      auto kernelOp = rewriter.create<picceler::KernelConstOp>(loc, kernelType, dataAttr);
+      auto kernelOp = picceler::KernelConstOp::create(rewriter, loc, kernelType, dataAttr);
 
       rewriter.replaceOpWithNewOp<ConvolutionOp>(op, op.getType(), input, kernelOp.getResult());
       return mlir::success();
@@ -398,7 +399,7 @@ struct PiccelerFiltersToConvPass : public impl::PiccelerFiltersToConvBase<Piccel
 
     if (!module.lookupSymbol<mlir::func::FuncOp>("abort")) {
       mlir::OpBuilder builder(&module.getBodyRegion());
-      auto func = builder.create<mlir::func::FuncOp>(module.getLoc(), "abort", builder.getFunctionType({}, {}));
+      auto func = mlir::func::FuncOp::create(builder, module.getLoc(), "abort", builder.getFunctionType({}, {}));
       func.setPrivate();
     }
 

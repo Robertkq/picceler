@@ -17,8 +17,8 @@ mlir::LogicalResult InvertOp::verify() {
 }
 
 mlir::Value InvertOp::transformPixel(mlir::OpBuilder &builder, mlir::Location loc, mlir::Value inputPixel) {
-  auto maxVal = builder.create<mlir::arith::ConstantFloatOp>(loc, builder.getF64Type(), llvm::APFloat(255.0));
-  return builder.create<mlir::arith::SubFOp>(loc, maxVal, inputPixel);
+  auto maxVal = mlir::arith::ConstantFloatOp::create(builder, loc, builder.getF64Type(), llvm::APFloat(255.0));
+  return mlir::arith::SubFOp::create(builder, loc, maxVal, inputPixel);
 }
 
 struct ChainedInvertPattern : public mlir::OpRewritePattern<InvertOp> {

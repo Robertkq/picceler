@@ -44,17 +44,17 @@ mlir::Value DiffOp::transformPixels(mlir::OpBuilder &builder, mlir::Location loc
     // For the alpha channel, we will not apply blending and just take the value from the first image.
     return lhsPixel;
   }
-  auto extLhsByte = builder.create<mlir::arith::ExtUIOp>(loc, builder.getI16Type(), lhsPixel);
-  auto extRhsByte = builder.create<mlir::arith::ExtUIOp>(loc, builder.getI16Type(), rhsPixel);
+  auto extLhsByte = mlir::arith::ExtUIOp::create(builder, loc, builder.getI16Type(), lhsPixel);
+  auto extRhsByte = mlir::arith::ExtUIOp::create(builder, loc, builder.getI16Type(), rhsPixel);
 
-  auto diff = builder.create<mlir::arith::SubIOp>(loc, extLhsByte, extRhsByte);
-  auto zero = builder.create<mlir::arith::ConstantIntOp>(loc, 0, 16);
-  auto isNegative = builder.create<mlir::arith::CmpIOp>(loc, mlir::arith::CmpIPredicate::slt, diff, zero);
+  auto diff = mlir::arith::SubIOp::create(builder, loc, extLhsByte, extRhsByte);
+  auto zero = mlir::arith::ConstantIntOp::create(builder, loc, 0, 16);
+  auto isNegative = mlir::arith::CmpIOp::create(builder, loc, mlir::arith::CmpIPredicate::slt, diff, zero);
 
-  auto negDiff = builder.create<mlir::arith::SubIOp>(loc, zero, diff);
-  auto absDiff = builder.create<mlir::arith::SelectOp>(loc, isNegative, negDiff, diff);
+  auto negDiff = mlir::arith::SubIOp::create(builder, loc, zero, diff);
+  auto absDiff = mlir::arith::SelectOp::create(builder, loc, isNegative, negDiff, diff);
 
-  auto truncatedDiff = builder.create<mlir::arith::TruncIOp>(loc, builder.getI8Type(), absDiff);
+  auto truncatedDiff = mlir::arith::TruncIOp::create(builder, loc, builder.getI8Type(), absDiff);
 
   return truncatedDiff;
 }

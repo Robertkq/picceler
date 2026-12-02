@@ -75,10 +75,10 @@ struct CombineNestedCrops : public mlir::OpRewritePattern<CropOp> {
     int64_t fusedH = std::min(h2Val, std::max<int64_t>(0, h1Val - y2Val));
 
     mlir::Location loc = outerCrop.getLoc();
-    auto newX = rewriter.create<mlir::arith::ConstantIntOp>(loc, fusedX, 64);
-    auto newY = rewriter.create<mlir::arith::ConstantIntOp>(loc, fusedY, 64);
-    auto newW = rewriter.create<mlir::arith::ConstantIntOp>(loc, fusedW, 64);
-    auto newH = rewriter.create<mlir::arith::ConstantIntOp>(loc, fusedH, 64);
+    auto newX = mlir::arith::ConstantIntOp::create(rewriter, loc, fusedX, 64);
+    auto newY = mlir::arith::ConstantIntOp::create(rewriter, loc, fusedY, 64);
+    auto newW = mlir::arith::ConstantIntOp::create(rewriter, loc, fusedW, 64);
+    auto newH = mlir::arith::ConstantIntOp::create(rewriter, loc, fusedH, 64);
 
     rewriter.replaceOpWithNewOp<CropOp>(outerCrop, outerCrop.getType(), innerCrop.getInput(), newX, newY, newW, newH);
     return mlir::success();

@@ -39,10 +39,10 @@ struct ChainRotatePattern : public mlir::OpRewritePattern<RotateOp> {
         mlir::matchPattern(op.getAngle(), mlir::m_ConstantInt(&constantAngleCurrent))) {
       auto combined = constantAnglePrev.getSExtValue() + constantAngleCurrent.getSExtValue();
       auto normalized = ((combined % 360) + 360) % 360;
-      auto newConstantAngle = rewriter.create<mlir::arith::ConstantIntOp>(op.getLoc(), normalized, 64);
+      auto newConstantAngle = mlir::arith::ConstantIntOp::create(rewriter, op.getLoc(), normalized, 64);
       rewriter.replaceOpWithNewOp<RotateOp>(op, op.getType(), prevRotateOp.getInput(), newConstantAngle);
     } else {
-      auto newAngle = rewriter.create<mlir::arith::AddIOp>(op.getLoc(), prevRotateOp.getAngle(), op.getAngle());
+      auto newAngle = mlir::arith::AddIOp::create(rewriter, op.getLoc(), prevRotateOp.getAngle(), op.getAngle());
       rewriter.replaceOpWithNewOp<RotateOp>(op, op.getType(), prevRotateOp.getInput(), newAngle);
     }
 

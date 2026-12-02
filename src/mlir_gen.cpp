@@ -78,7 +78,7 @@ mlir::Value coerceValueToInt64(mlir::OpBuilder &builder, mlir::Location loc, mli
 
   // Accept a non-I64 integer constant directly.
   if (auto constInt = value.getDefiningOp<mlir::arith::ConstantIntOp>()) {
-    return builder.create<mlir::arith::ConstantIntOp>(loc, constInt.value(), intBitWidth);
+    return mlir::arith::ConstantIntOp::create(builder, loc, constInt.value(), intBitWidth);
   }
 
   // Accept a floating-point constant only if it is a whole number.
@@ -98,11 +98,11 @@ mlir::Value coerceValueToInt64(mlir::OpBuilder &builder, mlir::Location loc, mli
       throw std::runtime_error(opName.str() + " integer literal is out of range");
     }
 
-    return builder.create<mlir::arith::ConstantIntOp>(loc, static_cast<int64_t>(numericValue), intBitWidth);
+    return mlir::arith::ConstantIntOp::create(builder, loc, static_cast<int64_t>(numericValue), intBitWidth);
   }
 
   if (mlir::isa<mlir::FloatType>(value.getType())) {
-    return builder.create<mlir::arith::FPToSIOp>(loc, builder.getI64Type(), value);
+    return mlir::arith::FPToSIOp::create(builder, loc, builder.getI64Type(), value);
   }
 
   throw std::runtime_error(opName.str() + " requires " + argName.str() + ", it is an unsupported use case");
@@ -134,9 +134,9 @@ void MLIRGen::declareUserFunctions(mlir::ModuleOp module, ModuleNode *root) {
         funcResultTypes.push_back(getMLIRType(*funcNode->returnType()));
       }
       auto funcType = _builder.getFunctionType(funcArgTypes, funcResultTypes);
-      auto funcOp = _builder.create<mlir::func::FuncOp>(_builder.getUnknownLoc(), funcNode->name(), funcType);
+      auto funcOp = mlir::func::FuncOp::create(_builder, _builder.getUnknownLoc(), funcNode->name(), funcType);
       _functionTable[funcNode->name()] = [&, funcOp](mlir::Location loc, const std::vector<mlir::Value> &args) {
-        auto callOp = _builder.create<mlir::func::CallOp>(loc, funcOp, args);
+        auto callOp = mlir::func::CallOp::create(_builder, loc, funcOp, args);
         return callOp.getNumResults() > 0 ? callOp.getResult(0) : mlir::Value();
       };
     } else {
@@ -214,10 +214,10 @@ void MLIRGen::defineUserFunctions(mlir::ModuleOp module, ModuleNode *root) {
       auto *insertionBlock = _builder.getInsertionBlock();
       if (insertionBlock->empty() || !insertionBlock->back().hasTrait<mlir::OpTrait::IsTerminator>()) {
         if (funcNode->name() == "main") {
-          auto zero = _builder.create<mlir::arith::ConstantIntOp>(_builder.getUnknownLoc(), 0, 64);
-          _builder.create<mlir::func::ReturnOp>(_builder.getUnknownLoc(), mlir::ValueRange{zero});
+          auto zero = mlir::arith::ConstantIntOp::create(_builder, _builder.getUnknownLoc(), 0, 64);
+          mlir::func::ReturnOp::create(_builder, _builder.getUnknownLoc(), mlir::ValueRange{zero});
         } else {
-          _builder.create<mlir::func::ReturnOp>(_builder.getUnknownLoc());
+          mlir::func::ReturnOp::create(_builder, _builder.getUnknownLoc());
         }
       }
     } else {
@@ -276,7 +276,7 @@ void MLIRGen::emitReturn(ReturnNode *node) {
   if (returnValue && enclosingFunc.getName() == "main") {
     returnValue = coerceValueToInt64(_builder, _builder.getUnknownLoc(), returnValue, "main", "return value");
   }
-  _builder.create<mlir::func::ReturnOp>(_builder.getUnknownLoc(), returnValue);
+  mlir::func::ReturnOp::create(_builder, _builder.getUnknownLoc(), returnValue);
 }
 
 mlir::Value MLIRGen::emitKernel(KernelNode *node) {
@@ -302,7 +302,7 @@ mlir::Value MLIRGen::emitKernel(KernelNode *node) {
 
   auto resultType = KernelType::get(_context, static_cast<int>(rows), static_cast<int>(cols));
 
-  auto op = _builder.create<KernelConstOp>(_builder.getUnknownLoc(), resultType, valuesAttr);
+  auto op = KernelConstOp::create(_builder, _builder.getUnknownLoc(), resultType, valuesAttr);
 
   return op.getResult();
 }
@@ -409,82 +409,82 @@ mlir::Value MLIRGen::emitString(StringNode *node) {
   auto stringType = _builder.getType<StringType>();
   auto valueAttr = mlir::StringAttr::get(_context, node->value());
   auto someLocation = mlir::FileLineColLoc::get(_context, "source.pic", 0, 0); // Placeholder location
-  return _builder.create<StringConstOp>(someLocation, stringType, valueAttr);
+  return StringConstOp::create(_builder, someLocation, stringType, valueAttr);
 }
 
 mlir::Value MLIRGen::emitNumber(NumberNode *node) {
   spdlog::debug("Emitting MLIR for number: {}", node->toString());
-  return _builder.create<mlir::arith::ConstantFloatOp>(_builder.getUnknownLoc(), _builder.getF64Type(),
-                                                       llvm::APFloat(node->value()));
+  return mlir::arith::ConstantFloatOp::create(_builder, _builder.getUnknownLoc(), _builder.getF64Type(),
+                                              llvm::APFloat(node->value()));
 }
 
 void MLIRGen::registerBuiltinFunctions() {
   _functionTable["load_image"] = [&](mlir::Location loc, const std::vector<mlir::Value> &args) {
     auto imageType = _builder.getType<ImageType>();
     auto filename = args[0];
-    auto callOp = _builder.create<LoadImageOp>(loc, imageType, filename);
+    auto callOp = LoadImageOp::create(_builder, loc, imageType, filename);
     return callOp.getResult();
   };
   _functionTable["save_image"] = [&](mlir::Location loc, const std::vector<mlir::Value> &args) {
     auto &inputImage = args[0];
     auto &filename = args[1];
-    _builder.create<SaveImageOp>(loc, inputImage, filename);
+    SaveImageOp::create(_builder, loc, inputImage, filename);
     return mlir::Value(); // Return an empty value for void functions
   };
   _functionTable["show_image"] = [&](mlir::Location loc, const std::vector<mlir::Value> &args) {
     auto &inputImage = args[0];
-    _builder.create<ShowImageOp>(loc, inputImage);
+    ShowImageOp::create(_builder, loc, inputImage);
     return mlir::Value(); // Return an empty value for void functions
   };
   _functionTable["brightness"] = [&](mlir::Location loc, const std::vector<mlir::Value> &args) {
     auto &inputImage = args[0];
     auto brightnessValue = coerceValueToInt64(_builder, loc, args[1], "brightness", "value");
-    auto callOp = _builder.create<BrightnessOp>(loc, inputImage.getType(), inputImage, brightnessValue);
+    auto callOp = BrightnessOp::create(_builder, loc, inputImage.getType(), inputImage, brightnessValue);
     return callOp.getResult();
   };
   _functionTable["invert"] = [&](mlir::Location loc, const std::vector<mlir::Value> &args) {
     auto &inputImage = args[0];
-    auto callOp = _builder.create<InvertOp>(loc, inputImage.getType(), inputImage);
+    auto callOp = InvertOp::create(_builder, loc, inputImage.getType(), inputImage);
     return callOp.getResult();
   };
   _functionTable["convolution"] = [&](mlir::Location loc, const std::vector<mlir::Value> &args) {
     auto &inputImage = args[0];
     auto &kernel = args[1];
-    auto callOp = _builder.create<ConvolutionOp>(loc, inputImage.getType(), inputImage, kernel);
+    auto callOp = ConvolutionOp::create(_builder, loc, inputImage.getType(), inputImage, kernel);
     return callOp.getResult();
   };
   _functionTable["sharpen"] = [&](mlir::Location loc, const std::vector<mlir::Value> &args) {
     auto &inputImage = args[0];
     auto strengthValue = coerceValueToInt64(_builder, loc, args[1], "sharpen", "strength");
-    auto callOp = _builder.create<SharpenOp>(loc, inputImage.getType(), inputImage, strengthValue);
+    auto callOp = SharpenOp::create(_builder, loc, inputImage.getType(), inputImage, strengthValue);
     return callOp.getResult();
   };
   _functionTable["box_blur"] = [&](mlir::Location loc, const std::vector<mlir::Value> &args) {
     auto &inputImage = args[0];
     auto radiusValue = coerceValueToInt64(_builder, loc, args[1], "box_blur", "radius");
-    auto callOp = _builder.create<BoxBlurOp>(loc, inputImage.getType(), inputImage, radiusValue);
+    auto callOp = BoxBlurOp::create(_builder, loc, inputImage.getType(), inputImage, radiusValue);
     return callOp.getResult();
   };
   _functionTable["gaussian_blur"] = [&](mlir::Location loc, const std::vector<mlir::Value> &args) {
     auto &inputImage = args[0];
     auto radiusValue = coerceValueToInt64(_builder, loc, args[1], "gaussian_blur", "radius");
-    auto callOp = _builder.create<GaussianBlurOp>(loc, inputImage.getType(), inputImage, radiusValue);
+    auto callOp = GaussianBlurOp::create(_builder, loc, inputImage.getType(), inputImage, radiusValue);
     return callOp.getResult();
   };
   _functionTable["edge_detect"] = [&](mlir::Location loc, const std::vector<mlir::Value> &args) {
     auto &inputImage = args[0];
-    auto callOp = _builder.create<EdgeDetectOp>(loc, inputImage.getType(), inputImage);
+    auto callOp = EdgeDetectOp::create(_builder, loc, inputImage.getType(), inputImage);
     return callOp.getResult();
   };
   _functionTable["emboss"] = [&](mlir::Location loc, const std::vector<mlir::Value> &args) {
     auto &inputImage = args[0];
-    auto callOp = _builder.create<EmbossOp>(loc, inputImage.getType(), inputImage);
+    auto callOp = EmbossOp::create(_builder, loc, inputImage.getType(), inputImage);
     return callOp.getResult();
   };
   _functionTable["rotate"] = [&](mlir::Location loc, const std::vector<mlir::Value> &args) {
     auto &inputImage = args[0];
     auto angle = coerceValueToInt64(_builder, loc, args[1], "rotate", "angle");
-    auto callOp = _builder.create<RotateOp>(loc, inputImage.getType(), inputImage, angle);
+    auto callOp = RotateOp::create(_builder, loc, inputImage.getType(), inputImage, angle);
     return callOp.getResult();
   };
   _functionTable["crop"] = [&](mlir::Location loc, const std::vector<mlir::Value> &args) {
@@ -493,51 +493,51 @@ void MLIRGen::registerBuiltinFunctions() {
     auto y = coerceValueToInt64(_builder, loc, args[2], "crop", "y");
     auto width = coerceValueToInt64(_builder, loc, args[3], "crop", "width");
     auto height = coerceValueToInt64(_builder, loc, args[4], "crop", "height");
-    auto callOp = _builder.create<CropOp>(loc, inputImage.getType(), inputImage, x, y, width, height);
+    auto callOp = CropOp::create(_builder, loc, inputImage.getType(), inputImage, x, y, width, height);
     return callOp.getResult();
   };
   _functionTable["diff"] = [&](mlir::Location loc, const std::vector<mlir::Value> &args) {
     auto &inputImage1 = args[0];
     auto &inputImage2 = args[1];
-    auto callOp = _builder.create<DiffOp>(loc, inputImage1.getType(), inputImage1, inputImage2);
+    auto callOp = DiffOp::create(_builder, loc, inputImage1.getType(), inputImage1, inputImage2);
     return callOp.getResult();
   };
   _functionTable["dilate"] = [&](mlir::Location loc, const std::vector<mlir::Value> &args) {
     auto &inputImage = args[0];
     auto radius = coerceValueToInt64(_builder, loc, args[1], "dilate", "radius");
-    auto callOp = _builder.create<DilateOp>(loc, inputImage.getType(), inputImage, radius);
+    auto callOp = DilateOp::create(_builder, loc, inputImage.getType(), inputImage, radius);
     return callOp.getResult();
   };
   _functionTable["erode"] = [&](mlir::Location loc, const std::vector<mlir::Value> &args) {
     auto &inputImage = args[0];
     auto radius = coerceValueToInt64(_builder, loc, args[1], "erode", "radius");
-    auto callOp = _builder.create<ErodeOp>(loc, inputImage.getType(), inputImage, radius);
+    auto callOp = ErodeOp::create(_builder, loc, inputImage.getType(), inputImage, radius);
     return callOp.getResult();
   };
   _functionTable["blend"] = [&](mlir::Location loc, const std::vector<mlir::Value> &args) {
     auto &inputImage1 = args[0];
     auto &inputImage2 = args[1];
     auto &weight = args[2];
-    auto callOp = _builder.create<BlendOp>(loc, inputImage1.getType(), inputImage1, inputImage2, weight);
+    auto callOp = BlendOp::create(_builder, loc, inputImage1.getType(), inputImage1, inputImage2, weight);
     return callOp.getResult();
   };
   _functionTable["read_number"] = [&](mlir::Location loc, const std::vector<mlir::Value> &args) {
     auto resultType = _builder.getType<mlir::Float64Type>();
     auto &prompt = args[0];
-    auto callOp = _builder.create<ReadNumberOp>(loc, resultType, prompt);
+    auto callOp = ReadNumberOp::create(_builder, loc, resultType, prompt);
     return callOp.getResult();
   };
   _functionTable["read_string"] = [&](mlir::Location loc, const std::vector<mlir::Value> &args) {
     auto resultType = _builder.getType<StringType>();
     auto &prompt = args[0];
-    auto callOp = _builder.create<ReadStringOp>(loc, resultType, prompt);
+    auto callOp = ReadStringOp::create(_builder, loc, resultType, prompt);
     return callOp.getResult();
   };
   _functionTable["print"] = [&](mlir::Location loc, const std::vector<mlir::Value> &args) {
     auto &fmt = args[0];
     llvm::ArrayRef<mlir::Value> variadicArgs(args.data() + 1, args.size() - 1);
 
-    _builder.create<PrintOp>(loc, fmt, variadicArgs);
+    PrintOp::create(_builder, loc, fmt, variadicArgs);
     return mlir::Value(); // Return an empty value for void functions
   };
 
@@ -553,7 +553,7 @@ void MLIRGen::registerBuiltinFunctions() {
       throw std::runtime_error("sqrt expects a floating-point argument");
     }
 
-    auto callOp = _builder.create<mlir::math::SqrtOp>(loc, arg);
+    auto callOp = mlir::math::SqrtOp::create(_builder, loc, arg);
     return callOp.getResult();
   };
 
@@ -563,7 +563,7 @@ void MLIRGen::registerBuiltinFunctions() {
     }
     auto &base = args[0];
     auto &exp = args[1];
-    auto callOp = _builder.create<mlir::math::PowFOp>(loc, base, exp);
+    auto callOp = mlir::math::PowFOp::create(_builder, loc, base, exp);
     return callOp.getResult();
   };
 }
@@ -593,8 +593,8 @@ void MLIRGen::emitIf(IfNode *node) {
   auto loc = _builder.getUnknownLoc();
 
   if (!cond.getType().isInteger(1)) {
-    auto zero = _builder.create<mlir::arith::ConstantFloatOp>(loc, _builder.getF64Type(), llvm::APFloat(0.0));
-    cond = _builder.create<mlir::arith::CmpFOp>(loc, mlir::arith::CmpFPredicate::UNE, cond, zero);
+    auto zero = mlir::arith::ConstantFloatOp::create(_builder, loc, _builder.getF64Type(), llvm::APFloat(0.0));
+    cond = mlir::arith::CmpFOp::create(_builder, loc, mlir::arith::CmpFPredicate::UNE, cond, zero);
   }
 
   bool hasElse = !node->elseBody().empty();
@@ -618,7 +618,7 @@ void MLIRGen::emitIf(IfNode *node) {
   exitScope();
 
   if (thenBlock->empty() || !thenBlock->back().hasTrait<mlir::OpTrait::IsTerminator>()) {
-    _builder.create<mlir::scf::YieldOp>(loc);
+    mlir::scf::YieldOp::create(_builder, loc);
   }
 
   // --- Populate Else Region (if it exists) ---
@@ -637,7 +637,7 @@ void MLIRGen::emitIf(IfNode *node) {
     exitScope();
 
     if (elseBlock->empty() || !elseBlock->back().hasTrait<mlir::OpTrait::IsTerminator>()) {
-      _builder.create<mlir::scf::YieldOp>(loc);
+      mlir::scf::YieldOp::create(_builder, loc);
     }
   }
 
@@ -656,11 +656,11 @@ void MLIRGen::emitFor(ForNode *node) {
     if (val.getType().isIndex())
       return val;
     if (mlir::isa<mlir::FloatType>(val.getType())) {
-      auto i64Val = _builder.create<mlir::arith::FPToSIOp>(loc, _builder.getI64Type(), val);
-      return _builder.create<mlir::arith::IndexCastOp>(loc, _builder.getIndexType(), i64Val);
+      auto i64Val = mlir::arith::FPToSIOp::create(_builder, loc, _builder.getI64Type(), val);
+      return mlir::arith::IndexCastOp::create(_builder, loc, _builder.getIndexType(), i64Val);
     }
     if (val.getType().isInteger()) {
-      return _builder.create<mlir::arith::IndexCastOp>(loc, _builder.getIndexType(), val);
+      return mlir::arith::IndexCastOp::create(_builder, loc, _builder.getIndexType(), val);
     }
     throw std::runtime_error("Unsupported type for loop bounds/step");
   };
@@ -669,7 +669,7 @@ void MLIRGen::emitFor(ForNode *node) {
   mlir::Value ubIndex = toIndex(ubVal);
   mlir::Value stepIndex = toIndex(stepVal);
 
-  auto forOp = _builder.create<mlir::scf::ForOp>(loc, lbIndex, ubIndex, stepIndex);
+  auto forOp = mlir::scf::ForOp::create(_builder, loc, lbIndex, ubIndex, stepIndex);
 
   mlir::Region &region = forOp.getRegion();
   auto *bodyBlock = &region.front();
@@ -678,8 +678,8 @@ void MLIRGen::emitFor(ForNode *node) {
   enterScope("ForLoopBlock");
 
   mlir::Value ivIndex = forOp.getInductionVar();
-  auto ivI64 = _builder.create<mlir::arith::IndexCastOp>(loc, _builder.getI64Type(), ivIndex);
-  mlir::Value ivfloat64 = _builder.create<mlir::arith::SIToFPOp>(loc, _builder.getF64Type(), ivI64);
+  auto ivI64 = mlir::arith::IndexCastOp::create(_builder, loc, _builder.getI64Type(), ivIndex);
+  mlir::Value ivfloat64 = mlir::arith::SIToFPOp::create(_builder, loc, _builder.getF64Type(), ivI64);
 
   declareVariable(node->varName(), ivfloat64);
 
@@ -690,7 +690,7 @@ void MLIRGen::emitFor(ForNode *node) {
   exitScope();
 
   if (bodyBlock->empty() || !bodyBlock->back().hasTrait<mlir::OpTrait::IsTerminator>()) {
-    _builder.create<mlir::scf::YieldOp>(loc);
+    mlir::scf::YieldOp::create(_builder, loc);
   }
 
   _builder.setInsertionPointAfter(forOp);
@@ -706,25 +706,25 @@ mlir::Value MLIRGen::emitBinaryOp(BinaryOpNode *node) {
 
   switch (opType) {
   case BinaryOperatorType::Add:
-    return _builder.create<mlir::arith::AddFOp>(loc, lhs, rhs);
+    return mlir::arith::AddFOp::create(_builder, loc, lhs, rhs);
   case BinaryOperatorType::Sub:
-    return _builder.create<mlir::arith::SubFOp>(loc, lhs, rhs);
+    return mlir::arith::SubFOp::create(_builder, loc, lhs, rhs);
   case BinaryOperatorType::Mul:
-    return _builder.create<mlir::arith::MulFOp>(loc, lhs, rhs);
+    return mlir::arith::MulFOp::create(_builder, loc, lhs, rhs);
   case BinaryOperatorType::Div:
-    return _builder.create<mlir::arith::DivFOp>(loc, lhs, rhs);
+    return mlir::arith::DivFOp::create(_builder, loc, lhs, rhs);
   case BinaryOperatorType::Equal:
-    return _builder.create<mlir::arith::CmpFOp>(loc, mlir::arith::CmpFPredicate::OEQ, lhs, rhs);
+    return mlir::arith::CmpFOp::create(_builder, loc, mlir::arith::CmpFPredicate::OEQ, lhs, rhs);
   case BinaryOperatorType::NotEqual:
-    return _builder.create<mlir::arith::CmpFOp>(loc, mlir::arith::CmpFPredicate::ONE, lhs, rhs);
+    return mlir::arith::CmpFOp::create(_builder, loc, mlir::arith::CmpFPredicate::ONE, lhs, rhs);
   case BinaryOperatorType::LessThan:
-    return _builder.create<mlir::arith::CmpFOp>(loc, mlir::arith::CmpFPredicate::OLT, lhs, rhs);
+    return mlir::arith::CmpFOp::create(_builder, loc, mlir::arith::CmpFPredicate::OLT, lhs, rhs);
   case BinaryOperatorType::LessEqual:
-    return _builder.create<mlir::arith::CmpFOp>(loc, mlir::arith::CmpFPredicate::OLE, lhs, rhs);
+    return mlir::arith::CmpFOp::create(_builder, loc, mlir::arith::CmpFPredicate::OLE, lhs, rhs);
   case BinaryOperatorType::GreaterThan:
-    return _builder.create<mlir::arith::CmpFOp>(loc, mlir::arith::CmpFPredicate::OGT, lhs, rhs);
+    return mlir::arith::CmpFOp::create(_builder, loc, mlir::arith::CmpFPredicate::OGT, lhs, rhs);
   case BinaryOperatorType::GreaterEqual:
-    return _builder.create<mlir::arith::CmpFOp>(loc, mlir::arith::CmpFPredicate::OGE, lhs, rhs);
+    return mlir::arith::CmpFOp::create(_builder, loc, mlir::arith::CmpFPredicate::OGE, lhs, rhs);
   }
 
   throw std::runtime_error("Unhandled binary operator type");

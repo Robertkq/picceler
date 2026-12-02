@@ -61,21 +61,21 @@ struct StringConstConverter : public mlir::OpConversionPattern<StringConstOp> {
 
       // Check if this global was already created by another function/statement
       if (!module.lookupSymbol<mlir::LLVM::GlobalOp>(name)) {
-        rewriter.create<mlir::LLVM::GlobalOp>(loc, arrayType, /*isConstant=*/true, mlir::LLVM::Linkage::Internal, name,
-                                              rewriter.getStringAttr(bytes));
+        mlir::LLVM::GlobalOp::create(rewriter, loc, arrayType, /*isConstant=*/true, mlir::LLVM::Linkage::Internal, name,
+                                     rewriter.getStringAttr(bytes));
       }
     }
 
     // Now create addressof and GEP at the use site (inside the function, where
     // op lives)
-    mlir::Value globalPtr = rewriter.create<mlir::LLVM::AddressOfOp>(loc, ptrType, name);
+    mlir::Value globalPtr = mlir::LLVM::AddressOfOp::create(rewriter, loc, ptrType, name);
 
     // Compute GEP to first element (i8* pointer)
     mlir::Value zero =
-        rewriter.create<mlir::LLVM::ConstantOp>(loc, rewriter.getI64Type(), rewriter.getI64IntegerAttr(0));
+        mlir::LLVM::ConstantOp::create(rewriter, loc, rewriter.getI64Type(), rewriter.getI64IntegerAttr(0));
 
     mlir::Value elementPtr =
-        rewriter.create<mlir::LLVM::GEPOp>(loc, ptrType, arrayType, globalPtr, mlir::ValueRange{zero, zero});
+        mlir::LLVM::GEPOp::create(rewriter, loc, ptrType, arrayType, globalPtr, mlir::ValueRange{zero, zero});
 
     // Replace the original StringConstOp with this i8* value
     rewriter.replaceOp(op, elementPtr);
