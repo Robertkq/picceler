@@ -37,7 +37,7 @@ RUN if command -v ccache >/dev/null 2>&1; then \
     fi
 
 WORKDIR /opt
-RUN git clone https://github.com/llvm/llvm-project.git --branch release/21.x --depth=1
+RUN git clone https://github.com/llvm/llvm-project.git --branch release/23.x --depth=1
 
 RUN mkdir -p llvm-project/build && cd llvm-project/build && \
     CC=${CC} CXX=${CXX} LD=$(command -v ld.lld || echo ld.lld) AR=$(command -v llvm-ar || echo llvm-ar) RANLIB=$(command -v llvm-ranlib || echo llvm-ranlib) \

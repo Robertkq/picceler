@@ -6,7 +6,7 @@ We recommend building on Linux, and the following commands assume you are runnin
 # Dependencies
 
 We currently have the following dependencies: 
-* **MLIR** - version 21.0
+* **MLIR** - version 23
 * **opencv** -- most versions should work
 * **spdlog** - most versions should work
 * **googletest** - most versions should work
@@ -63,7 +63,7 @@ Building MLIR is expensive and will take you a long time compared to the other d
 > The command below expects you have `Ninja` & `lld` installed. Modify accordingly if not installed
 3. Leaving `-j` empty will give you the fastest compilation configuration, but it can make your PC struggle to do anything else besides compiling MLIR, you can set a value to `-j` to limit parallel jobs
 ```bash
-git clone https://github.com/llvm/llvm-project.git --branch release/21.x --depth=1 && cd llvm-project # only get the branch we use!
+git clone https://github.com/llvm/llvm-project.git --branch release/23.x --depth=1 && cd llvm-project # only get the branch we use!
 mkdir build && cd build
 cmake -G Ninja ../llvm \
         -DCMAKE_BUILD_TYPE=Release \
