@@ -284,7 +284,7 @@ bool Compiler::emitObjectFile(llvm::Module *llvmModule, const std::string &objFi
   llvm::InitializeNativeTargetAsmPrinter();
 
   std::string error;
-  auto targetTriple = llvm::sys::getDefaultTargetTriple();
+  llvm::Triple targetTriple(llvm::sys::getDefaultTargetTriple());
   const llvm::Target *target = llvm::TargetRegistry::lookupTarget(targetTriple, error);
   if (!target) {
     spdlog::error("Target not found: {}", error);
@@ -304,11 +304,11 @@ bool Compiler::emitObjectFile(llvm::Module *llvmModule, const std::string &objFi
 
   llvm::TargetOptions opt;
   std::unique_ptr<llvm::TargetMachine> targetMachine(target->createTargetMachine(
-      llvm::Triple(targetTriple), cpu, features, opt, std::optional<llvm::Reloc::Model>(llvm::Reloc::Static),
+      targetTriple, cpu, features, opt, std::optional<llvm::Reloc::Model>(llvm::Reloc::Static),
       std::nullopt, toCodegenLevel(_cliOptions._optLevel)));
 
   llvmModule->setDataLayout(targetMachine->createDataLayout());
-  llvmModule->setTargetTriple(llvm::Triple(targetTriple));
+  llvmModule->setTargetTriple(targetTriple);
 
   llvm::PassBuilder passBuilder(targetMachine.get());
 

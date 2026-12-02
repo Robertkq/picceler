@@ -25,7 +25,7 @@ Default build type is `RelWithDebInfo`. `-DENABLE_CLANG_TIDY=ON` / `-DENABLE_DOC
 
 ## Tech stack
 
-C++23, CMake, LLVM/MLIR (21.0), OpenCV (image I/O in the runtime), spdlog (logging), CLI11
+C++23, CMake, LLVM/MLIR (23), OpenCV (image I/O in the runtime), spdlog (logging), CLI11
 (compiler CLI), GoogleTest + LLVM `lit`/`FileCheck` (tests).
 
 ## Architecture, in one paragraph
