@@ -6,11 +6,11 @@
 namespace picceler {
 
 mlir::Value createFloatConstant(mlir::OpBuilder &builder, mlir::Location loc, double value) {
-  return builder.create<mlir::arith::ConstantFloatOp>(loc, builder.getF64Type(), llvm::APFloat(value));
+  return mlir::arith::ConstantFloatOp::create(builder, loc, builder.getF64Type(), llvm::APFloat(value));
 }
 
 mlir::Value createIntConstant(mlir::OpBuilder &builder, mlir::Location loc, int64_t value) {
-  return builder.create<mlir::arith::ConstantIntOp>(loc, value, 64);
+  return mlir::arith::ConstantIntOp::create(builder, loc, value, 64);
 }
 
 mlir::affine::AffineParallelOp createAffineParallel(mlir::ConversionPatternRewriter &rewriter, mlir::Location loc,
@@ -26,8 +26,8 @@ mlir::affine::AffineParallelOp createAffineParallel(mlir::ConversionPatternRewri
   }
   llvm::SmallVector<int64_t, 4> steps(n, 1);
 
-  return rewriter.create<mlir::affine::AffineParallelOp>(loc, resultTypes, reductions, lbMaps, mlir::ValueRange{},
-                                                         ubMaps, upperBounds, steps);
+  return mlir::affine::AffineParallelOp::create(rewriter, loc, resultTypes, reductions, lbMaps, mlir::ValueRange{},
+                                                ubMaps, upperBounds, steps);
 }
 
 } // namespace picceler

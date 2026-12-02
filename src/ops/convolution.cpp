@@ -145,8 +145,8 @@ Result<std::pair<mlir::Value, mlir::Value>> getKernelNeighborhoodSize(mlir::OpBu
     // A dynamic dimension isn't known until the memref exists, so read it with memref.dim.
     auto dimOrConstant = [&](int64_t staticDim, unsigned dimIndex) -> Result<mlir::Value> {
       if (mlir::ShapedType::isDynamic(staticDim)) {
-        auto dimIndexValue = builder.create<mlir::memref::DimOp>(loc, kernelOperand, dimIndex);
-        return builder.create<mlir::arith::IndexCastOp>(loc, builder.getI64Type(), dimIndexValue).getResult();
+        auto dimIndexValue = mlir::memref::DimOp::create(builder, loc, kernelOperand, dimIndex);
+        return mlir::arith::IndexCastOp::create(builder, loc, builder.getI64Type(), dimIndexValue).getResult();
       }
       if (staticDim <= 0) {
         return std::unexpected(CompileError("Invalid kernel dimensions"));
@@ -187,8 +187,8 @@ mlir::Value ConvolutionOp::accumulate(mlir::OpBuilder &builder, mlir::Location l
                                       mlir::Value pixelValue, mlir::Value optionalKernelValue) {
 
   auto kernelWeight = optionalKernelValue;
-  return builder
-      .create<mlir::arith::AddFOp>(loc, currentAcc, builder.create<mlir::arith::MulFOp>(loc, pixelValue, kernelWeight))
+  return mlir::arith::AddFOp::create(builder, loc, currentAcc,
+                                     mlir::arith::MulFOp::create(builder, loc, pixelValue, kernelWeight))
       .getResult();
 }
 

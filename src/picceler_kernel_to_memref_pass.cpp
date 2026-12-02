@@ -36,7 +36,7 @@ struct KernelToMemref : public mlir::OpConversionPattern<KernelConstOp> {
       return mlir::failure();
 
     auto memrefType = mlir::cast<mlir::MemRefType>(convertedType);
-    auto allocaOp = rewriter.create<mlir::memref::AllocaOp>(loc, memrefType);
+    auto allocaOp = mlir::memref::AllocaOp::create(rewriter, loc, memrefType);
     mlir::Value kStack = allocaOp.getResult();
 
     auto kvaluesAttr = mlir::dyn_cast_or_null<mlir::DenseElementsAttr>(op.getValuesAttr());
@@ -49,11 +49,11 @@ struct KernelToMemref : public mlir::OpConversionPattern<KernelConstOp> {
       int64_t r = idx / cols;
       int64_t c = idx % cols;
 
-      auto cRow = rewriter.create<mlir::arith::ConstantIndexOp>(loc, r);
-      auto cCol = rewriter.create<mlir::arith::ConstantIndexOp>(loc, c);
-      auto cVal = rewriter.create<mlir::arith::ConstantFloatOp>(loc, f64Type, val);
+      auto cRow = mlir::arith::ConstantIndexOp::create(rewriter, loc, r);
+      auto cCol = mlir::arith::ConstantIndexOp::create(rewriter, loc, c);
+      auto cVal = mlir::arith::ConstantFloatOp::create(rewriter, loc, f64Type, val);
 
-      rewriter.create<mlir::memref::StoreOp>(loc, cVal, kStack, mlir::ValueRange{cRow, cCol});
+      mlir::memref::StoreOp::create(rewriter, loc, cVal, kStack, mlir::ValueRange{cRow, cCol});
     }
 
     rewriter.replaceOp(op, kStack);

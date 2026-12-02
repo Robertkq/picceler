@@ -37,12 +37,12 @@ struct RotateToAffine : mlir::OpConversionPattern<RotateOp> {
       return mlir::failure();
     }
 
-    mlir::Value inputHeight = rewriter.create<mlir::memref::DimOp>(loc, input, 0);
-    mlir::Value inputWidth = rewriter.create<mlir::memref::DimOp>(loc, input, 1);
+    mlir::Value inputHeight = mlir::memref::DimOp::create(rewriter, loc, input, 0);
+    mlir::Value inputWidth = mlir::memref::DimOp::create(rewriter, loc, input, 1);
 
-    auto c90I64 = rewriter.create<mlir::arith::ConstantIntOp>(loc, 90, 64);
-    auto c180I64 = rewriter.create<mlir::arith::ConstantIntOp>(loc, 180, 64);
-    auto c270I64 = rewriter.create<mlir::arith::ConstantIntOp>(loc, 270, 64);
+    auto c90I64 = mlir::arith::ConstantIntOp::create(rewriter, loc, 90, 64);
+    auto c180I64 = mlir::arith::ConstantIntOp::create(rewriter, loc, 180, 64);
+    auto c270I64 = mlir::arith::ConstantIntOp::create(rewriter, loc, 270, 64);
 
     mlir::Value angle = adaptor.getAngle();
     mlir::Value normalizedAngle;
@@ -55,41 +55,41 @@ struct RotateToAffine : mlir::OpConversionPattern<RotateOp> {
 
       // Normalize signed angles into [0, 360), e.g. -90 -> 270.
       int64_t normalizedAngleValue = ((constantAngleValue % 360) + 360) % 360;
-      normalizedAngle = rewriter.create<mlir::arith::ConstantIntOp>(loc, normalizedAngleValue, 64);
+      normalizedAngle = mlir::arith::ConstantIntOp::create(rewriter, loc, normalizedAngleValue, 64);
     } else {
       // An invalid (non-multiple-of-90) runtime angle aborts at runtime instead of failing to compile.
-      auto c90I64ForCheck = rewriter.create<mlir::arith::ConstantIntOp>(loc, 90, 64);
-      auto c360I64 = rewriter.create<mlir::arith::ConstantIntOp>(loc, 360, 64);
-      auto c0I64 = rewriter.create<mlir::arith::ConstantIntOp>(loc, 0, 64);
+      auto c90I64ForCheck = mlir::arith::ConstantIntOp::create(rewriter, loc, 90, 64);
+      auto c360I64 = mlir::arith::ConstantIntOp::create(rewriter, loc, 360, 64);
+      auto c0I64 = mlir::arith::ConstantIntOp::create(rewriter, loc, 0, 64);
 
-      mlir::Value remainder90 = rewriter.create<mlir::arith::RemSIOp>(loc, angle, c90I64ForCheck);
+      mlir::Value remainder90 = mlir::arith::RemSIOp::create(rewriter, loc, angle, c90I64ForCheck);
       mlir::Value isInvalidAngle =
-          rewriter.create<mlir::arith::CmpIOp>(loc, mlir::arith::CmpIPredicate::ne, remainder90, c0I64);
-      auto ifInvalidAngle = rewriter.create<mlir::scf::IfOp>(loc, isInvalidAngle, /*withElseRegion=*/false);
+          mlir::arith::CmpIOp::create(rewriter, loc, mlir::arith::CmpIPredicate::ne, remainder90, c0I64);
+      auto ifInvalidAngle = mlir::scf::IfOp::create(rewriter, loc, isInvalidAngle, /*withElseRegion=*/false);
       rewriter.setInsertionPointToStart(ifInvalidAngle.thenBlock());
-      rewriter.create<mlir::func::CallOp>(loc, "abort", mlir::TypeRange{}, mlir::ValueRange{});
+      mlir::func::CallOp::create(rewriter, loc, "abort", mlir::TypeRange{}, mlir::ValueRange{});
       rewriter.setInsertionPointAfter(ifInvalidAngle);
 
       // Normalize signed angles into [0, 360), e.g. -90 -> 270.
-      mlir::Value remainder360 = rewriter.create<mlir::arith::RemSIOp>(loc, angle, c360I64);
-      mlir::Value shifted = rewriter.create<mlir::arith::AddIOp>(loc, remainder360, c360I64);
-      normalizedAngle = rewriter.create<mlir::arith::RemSIOp>(loc, shifted, c360I64);
+      mlir::Value remainder360 = mlir::arith::RemSIOp::create(rewriter, loc, angle, c360I64);
+      mlir::Value shifted = mlir::arith::AddIOp::create(rewriter, loc, remainder360, c360I64);
+      normalizedAngle = mlir::arith::RemSIOp::create(rewriter, loc, shifted, c360I64);
     }
 
     mlir::Value is90 =
-        rewriter.create<mlir::arith::CmpIOp>(loc, mlir::arith::CmpIPredicate::eq, normalizedAngle, c90I64);
+        mlir::arith::CmpIOp::create(rewriter, loc, mlir::arith::CmpIPredicate::eq, normalizedAngle, c90I64);
     mlir::Value is180 =
-        rewriter.create<mlir::arith::CmpIOp>(loc, mlir::arith::CmpIPredicate::eq, normalizedAngle, c180I64);
+        mlir::arith::CmpIOp::create(rewriter, loc, mlir::arith::CmpIPredicate::eq, normalizedAngle, c180I64);
     mlir::Value is270 =
-        rewriter.create<mlir::arith::CmpIOp>(loc, mlir::arith::CmpIPredicate::eq, normalizedAngle, c270I64);
-    mlir::Value is90Or270 = rewriter.create<mlir::arith::OrIOp>(loc, is90, is270);
+        mlir::arith::CmpIOp::create(rewriter, loc, mlir::arith::CmpIPredicate::eq, normalizedAngle, c270I64);
+    mlir::Value is90Or270 = mlir::arith::OrIOp::create(rewriter, loc, is90, is270);
 
-    mlir::Value outputHeight = rewriter.create<mlir::arith::SelectOp>(loc, is90Or270, inputWidth, inputHeight);
-    mlir::Value outputWidth = rewriter.create<mlir::arith::SelectOp>(loc, is90Or270, inputHeight, inputWidth);
+    mlir::Value outputHeight = mlir::arith::SelectOp::create(rewriter, loc, is90Or270, inputWidth, inputHeight);
+    mlir::Value outputWidth = mlir::arith::SelectOp::create(rewriter, loc, is90Or270, inputHeight, inputWidth);
 
     auto kDynamic = mlir::ShapedType::kDynamic;
-    auto output = rewriter.create<mlir::memref::AllocOp>(loc, mlir::MemRefType::get({kDynamic, kDynamic, 4}, i8Type),
-                                                         mlir::ValueRange{outputHeight, outputWidth});
+    auto output = mlir::memref::AllocOp::create(rewriter, loc, mlir::MemRefType::get({kDynamic, kDynamic, 4}, i8Type),
+                                                mlir::ValueRange{outputHeight, outputWidth});
 
     auto pixelLoop = createAffineParallel(rewriter, loc, {outputHeight, outputWidth});
     rewriter.setInsertionPointToStart(pixelLoop.getBody());
@@ -97,34 +97,37 @@ struct RotateToAffine : mlir::OpConversionPattern<RotateOp> {
     mlir::Value pixelRowIndex = pixelLoop.getIVs()[0];
     mlir::Value pixelColIndex = pixelLoop.getIVs()[1];
 
-    auto c1Index = rewriter.create<mlir::arith::ConstantIndexOp>(loc, 1);
+    auto c1Index = mlir::arith::ConstantIndexOp::create(rewriter, loc, 1);
 
-    mlir::Value inputWidthMinusOne = rewriter.create<mlir::arith::SubIOp>(loc, inputWidth, c1Index);
-    mlir::Value inputHeightMinusOne = rewriter.create<mlir::arith::SubIOp>(loc, inputHeight, c1Index);
-    mlir::Value outputWidthMinusOne = rewriter.create<mlir::arith::SubIOp>(loc, outputWidth, c1Index);
-    mlir::Value outputHeightMinusOne = rewriter.create<mlir::arith::SubIOp>(loc, outputHeight, c1Index);
+    mlir::Value inputWidthMinusOne = mlir::arith::SubIOp::create(rewriter, loc, inputWidth, c1Index);
+    mlir::Value inputHeightMinusOne = mlir::arith::SubIOp::create(rewriter, loc, inputHeight, c1Index);
+    mlir::Value outputWidthMinusOne = mlir::arith::SubIOp::create(rewriter, loc, outputWidth, c1Index);
+    mlir::Value outputHeightMinusOne = mlir::arith::SubIOp::create(rewriter, loc, outputHeight, c1Index);
 
     mlir::Value srcRowFor90DegRotation = pixelColIndex;
-    mlir::Value srcColFor90DegRotation = rewriter.create<mlir::arith::SubIOp>(loc, outputHeightMinusOne, pixelRowIndex);
-    mlir::Value srcRowFor180DegRotation = rewriter.create<mlir::arith::SubIOp>(loc, inputHeightMinusOne, pixelRowIndex);
-    mlir::Value srcColFor180DegRotation = rewriter.create<mlir::arith::SubIOp>(loc, inputWidthMinusOne, pixelColIndex);
-    mlir::Value srcRowFor270DegRotation = rewriter.create<mlir::arith::SubIOp>(loc, outputWidthMinusOne, pixelColIndex);
+    mlir::Value srcColFor90DegRotation =
+        mlir::arith::SubIOp::create(rewriter, loc, outputHeightMinusOne, pixelRowIndex);
+    mlir::Value srcRowFor180DegRotation =
+        mlir::arith::SubIOp::create(rewriter, loc, inputHeightMinusOne, pixelRowIndex);
+    mlir::Value srcColFor180DegRotation = mlir::arith::SubIOp::create(rewriter, loc, inputWidthMinusOne, pixelColIndex);
+    mlir::Value srcRowFor270DegRotation =
+        mlir::arith::SubIOp::create(rewriter, loc, outputWidthMinusOne, pixelColIndex);
     mlir::Value srcColFor270DegRotation = pixelRowIndex;
 
-    mlir::Value srcRow = rewriter.create<mlir::arith::SelectOp>(loc, is90, srcRowFor90DegRotation, pixelRowIndex);
-    mlir::Value srcCol = rewriter.create<mlir::arith::SelectOp>(loc, is90, srcColFor90DegRotation, pixelColIndex);
-    srcRow = rewriter.create<mlir::arith::SelectOp>(loc, is180, srcRowFor180DegRotation, srcRow);
-    srcCol = rewriter.create<mlir::arith::SelectOp>(loc, is180, srcColFor180DegRotation, srcCol);
-    srcRow = rewriter.create<mlir::arith::SelectOp>(loc, is270, srcRowFor270DegRotation, srcRow);
-    srcCol = rewriter.create<mlir::arith::SelectOp>(loc, is270, srcColFor270DegRotation, srcCol);
+    mlir::Value srcRow = mlir::arith::SelectOp::create(rewriter, loc, is90, srcRowFor90DegRotation, pixelRowIndex);
+    mlir::Value srcCol = mlir::arith::SelectOp::create(rewriter, loc, is90, srcColFor90DegRotation, pixelColIndex);
+    srcRow = mlir::arith::SelectOp::create(rewriter, loc, is180, srcRowFor180DegRotation, srcRow);
+    srcCol = mlir::arith::SelectOp::create(rewriter, loc, is180, srcColFor180DegRotation, srcCol);
+    srcRow = mlir::arith::SelectOp::create(rewriter, loc, is270, srcRowFor270DegRotation, srcRow);
+    srcCol = mlir::arith::SelectOp::create(rewriter, loc, is270, srcColFor270DegRotation, srcCol);
 
     auto copyChannel = [&](Channel ch) {
-      auto cOffset = rewriter.create<mlir::arith::ConstantIndexOp>(loc, static_cast<int>(ch));
+      auto cOffset = mlir::arith::ConstantIndexOp::create(rewriter, loc, static_cast<int>(ch));
 
-      auto srcVal = rewriter.create<mlir::memref::LoadOp>(loc, input, mlir::ValueRange{srcRow, srcCol, cOffset});
+      auto srcVal = mlir::memref::LoadOp::create(rewriter, loc, input, mlir::ValueRange{srcRow, srcCol, cOffset});
 
-      rewriter.create<mlir::memref::StoreOp>(loc, srcVal, output,
-                                             mlir::ValueRange{pixelRowIndex, pixelColIndex, cOffset});
+      mlir::memref::StoreOp::create(rewriter, loc, srcVal, output,
+                                    mlir::ValueRange{pixelRowIndex, pixelColIndex, cOffset});
     };
 
     copyChannel(Channel::R);
@@ -209,23 +212,23 @@ struct NeighbourhoodOpsToAffine : mlir::OpInterfaceConversionPattern<Neighbourho
     auto i8Type = rewriter.getI8Type();
     auto f64Type = rewriter.getF64Type();
 
-    mlir::Value inputHeight = rewriter.create<mlir::memref::DimOp>(loc, input, 0);
-    mlir::Value inputWidth = rewriter.create<mlir::memref::DimOp>(loc, input, 1);
+    mlir::Value inputHeight = mlir::memref::DimOp::create(rewriter, loc, input, 0);
+    mlir::Value inputWidth = mlir::memref::DimOp::create(rewriter, loc, input, 1);
 
     auto kDynamic = mlir::ShapedType::kDynamic;
-    auto output = rewriter.create<mlir::memref::AllocOp>(loc, mlir::MemRefType::get({kDynamic, kDynamic, 4}, i8Type),
-                                                         mlir::ValueRange{inputHeight, inputWidth});
+    auto output = mlir::memref::AllocOp::create(rewriter, loc, mlir::MemRefType::get({kDynamic, kDynamic, 4}, i8Type),
+                                                mlir::ValueRange{inputHeight, inputWidth});
 
     mlir::Value c2 = createIntConstant(rewriter, loc, 2);
-    mlir::Value neighborhoodRowRadius = rewriter.create<mlir::arith::DivSIOp>(loc, neighborhoodRows, c2);
-    mlir::Value neighborhoodColRadius = rewriter.create<mlir::arith::DivSIOp>(loc, neighborhoodCols, c2);
+    mlir::Value neighborhoodRowRadius = mlir::arith::DivSIOp::create(rewriter, loc, neighborhoodRows, c2);
+    mlir::Value neighborhoodColRadius = mlir::arith::DivSIOp::create(rewriter, loc, neighborhoodCols, c2);
 
-    mlir::Value neighborhoodRowsIdx = rewriter.create<mlir::arith::IndexCastOp>(loc, indexType, neighborhoodRows);
-    mlir::Value neighborhoodColsIdx = rewriter.create<mlir::arith::IndexCastOp>(loc, indexType, neighborhoodCols);
+    mlir::Value neighborhoodRowsIdx = mlir::arith::IndexCastOp::create(rewriter, loc, indexType, neighborhoodRows);
+    mlir::Value neighborhoodColsIdx = mlir::arith::IndexCastOp::create(rewriter, loc, indexType, neighborhoodCols);
     mlir::Value neighborhoodRowRadiusIdx =
-        rewriter.create<mlir::arith::IndexCastOp>(loc, indexType, neighborhoodRowRadius);
+        mlir::arith::IndexCastOp::create(rewriter, loc, indexType, neighborhoodRowRadius);
     mlir::Value neighborhoodColRadiusIdx =
-        rewriter.create<mlir::arith::IndexCastOp>(loc, indexType, neighborhoodColRadius);
+        mlir::arith::IndexCastOp::create(rewriter, loc, indexType, neighborhoodColRadius);
 
     auto funcOp = rawOp->getParentOfType<mlir::func::FuncOp>();
     mlir::Operation *hoistAnchor = &funcOp.getBody().front().front();
@@ -240,7 +243,7 @@ struct NeighbourhoodOpsToAffine : mlir::OpInterfaceConversionPattern<Neighbourho
       *dimValue = *hoisted;
     }
 
-    mlir::Value zeroIndex = rewriter.create<mlir::arith::ConstantIndexOp>(loc, 0);
+    mlir::Value zeroIndex = mlir::arith::ConstantIndexOp::create(rewriter, loc, 0);
 
     auto pixelLoop = createAffineParallel(rewriter, loc, {inputHeight, inputWidth});
     rewriter.setInsertionPointToStart(pixelLoop.getBody());
@@ -265,75 +268,75 @@ struct NeighbourhoodOpsToAffine : mlir::OpInterfaceConversionPattern<Neighbourho
     mlir::Value kRowIndex = kernelLoop.getIVs()[0];
     mlir::Value kColIndex = kernelLoop.getIVs()[1];
 
-    mlir::Value sampleRow = rewriter.create<mlir::affine::AffineApplyOp>(
-        loc, coordMap, mlir::ValueRange{pixelRowIndex, kRowIndex, neighborhoodRowRadiusIdx});
-    mlir::Value sampleCol = rewriter.create<mlir::affine::AffineApplyOp>(
-        loc, coordMap, mlir::ValueRange{pixelColIndex, kColIndex, neighborhoodColRadiusIdx});
+    mlir::Value sampleRow = mlir::affine::AffineApplyOp::create(
+        rewriter, loc, coordMap, mlir::ValueRange{pixelRowIndex, kRowIndex, neighborhoodRowRadiusIdx});
+    mlir::Value sampleCol = mlir::affine::AffineApplyOp::create(
+        rewriter, loc, coordMap, mlir::ValueRange{pixelColIndex, kColIndex, neighborhoodColRadiusIdx});
 
-    auto rowLow = rewriter.create<mlir::arith::CmpIOp>(loc, mlir::arith::CmpIPredicate::sge, sampleRow, zeroIndex);
-    auto rowHigh = rewriter.create<mlir::arith::CmpIOp>(loc, mlir::arith::CmpIPredicate::slt, sampleRow, inputHeight);
-    auto colLow = rewriter.create<mlir::arith::CmpIOp>(loc, mlir::arith::CmpIPredicate::sge, sampleCol, zeroIndex);
-    auto colHigh = rewriter.create<mlir::arith::CmpIOp>(loc, mlir::arith::CmpIPredicate::slt, sampleCol, inputWidth);
+    auto rowLow = mlir::arith::CmpIOp::create(rewriter, loc, mlir::arith::CmpIPredicate::sge, sampleRow, zeroIndex);
+    auto rowHigh = mlir::arith::CmpIOp::create(rewriter, loc, mlir::arith::CmpIPredicate::slt, sampleRow, inputHeight);
+    auto colLow = mlir::arith::CmpIOp::create(rewriter, loc, mlir::arith::CmpIPredicate::sge, sampleCol, zeroIndex);
+    auto colHigh = mlir::arith::CmpIOp::create(rewriter, loc, mlir::arith::CmpIPredicate::slt, sampleCol, inputWidth);
 
-    auto rowValid = rewriter.create<mlir::arith::AndIOp>(loc, rowLow, rowHigh);
-    auto colValid = rewriter.create<mlir::arith::AndIOp>(loc, colLow, colHigh);
-    auto isValid = rewriter.create<mlir::arith::AndIOp>(loc, rowValid, colValid);
+    auto rowValid = mlir::arith::AndIOp::create(rewriter, loc, rowLow, rowHigh);
+    auto colValid = mlir::arith::AndIOp::create(rewriter, loc, colLow, colHigh);
+    auto isValid = mlir::arith::AndIOp::create(rewriter, loc, rowValid, colValid);
 
     // Both branches must yield a per-channel contribution: the real sample
     // when in-bounds, or the reduction identity (a no-op for the reduce)
     // when the tap falls outside the image.
-    auto ifOp = rewriter.create<mlir::scf::IfOp>(loc, mlir::TypeRange{f64Type, f64Type, f64Type}, isValid.getResult(),
-                                                 /*withElseRegion=*/true);
+    auto ifOp = mlir::scf::IfOp::create(rewriter, loc, mlir::TypeRange{f64Type, f64Type, f64Type}, isValid.getResult(),
+                                        /*withElseRegion=*/true);
     rewriter.setInsertionPointToStart(ifOp.thenBlock());
 
-    mlir::Value kernelWeight = rewriter.create<mlir::arith::ConstantFloatOp>(loc, f64Type, llvm::APFloat(1.0));
+    mlir::Value kernelWeight = mlir::arith::ConstantFloatOp::create(rewriter, loc, f64Type, llvm::APFloat(1.0));
     if (kernelOperand && mlir::isa<mlir::MemRefType>(kernelOperand.getType())) {
-      kernelWeight = rewriter.create<mlir::memref::LoadOp>(loc, kernelOperand, mlir::ValueRange{kRowIndex, kColIndex});
+      kernelWeight = mlir::memref::LoadOp::create(rewriter, loc, kernelOperand, mlir::ValueRange{kRowIndex, kColIndex});
     }
 
     auto sampleChannel = [&](Channel ch) -> mlir::Value {
-      auto cOffset = rewriter.create<mlir::arith::ConstantIndexOp>(loc, static_cast<int>(ch));
+      auto cOffset = mlir::arith::ConstantIndexOp::create(rewriter, loc, static_cast<int>(ch));
       auto pixelByte =
-          rewriter.create<mlir::memref::LoadOp>(loc, input, mlir::ValueRange{sampleRow, sampleCol, cOffset});
-      auto pixelAsF64 = rewriter.create<mlir::arith::UIToFPOp>(loc, f64Type, pixelByte);
+          mlir::memref::LoadOp::create(rewriter, loc, input, mlir::ValueRange{sampleRow, sampleCol, cOffset});
+      auto pixelAsF64 = mlir::arith::UIToFPOp::create(rewriter, loc, f64Type, pixelByte);
       return op.accumulate(rewriter, loc, identity, pixelAsF64, kernelWeight);
     };
 
     mlir::Value contribR = sampleChannel(Channel::R);
     mlir::Value contribG = sampleChannel(Channel::G);
     mlir::Value contribB = sampleChannel(Channel::B);
-    rewriter.create<mlir::scf::YieldOp>(loc, mlir::ValueRange{contribR, contribG, contribB});
+    mlir::scf::YieldOp::create(rewriter, loc, mlir::ValueRange{contribR, contribG, contribB});
 
     rewriter.setInsertionPointToStart(ifOp.elseBlock());
-    rewriter.create<mlir::scf::YieldOp>(loc, mlir::ValueRange{identity, identity, identity});
+    mlir::scf::YieldOp::create(rewriter, loc, mlir::ValueRange{identity, identity, identity});
 
     rewriter.setInsertionPointAfter(ifOp);
-    rewriter.create<mlir::affine::AffineYieldOp>(loc, ifOp.getResults());
+    mlir::affine::AffineYieldOp::create(rewriter, loc, ifOp.getResults());
 
     rewriter.setInsertionPointAfter(kernelLoop);
 
     auto finalizeChannel = [&](Channel ch, mlir::Value channelSum) {
       auto finalizedAcc = op.finalizeAccumulator(rewriter, loc, channelSum);
 
-      auto c0F64 = rewriter.create<mlir::arith::ConstantFloatOp>(loc, f64Type, llvm::APFloat(0.0));
-      auto c255F64 = rewriter.create<mlir::arith::ConstantFloatOp>(loc, f64Type, llvm::APFloat(255.0));
-      auto clampedLow = rewriter.create<mlir::arith::MaximumFOp>(loc, finalizedAcc, c0F64);
-      auto clampedHigh = rewriter.create<mlir::arith::MinimumFOp>(loc, clampedLow, c255F64);
-      auto byteVal = rewriter.create<mlir::arith::FPToUIOp>(loc, i8Type, clampedHigh);
+      auto c0F64 = mlir::arith::ConstantFloatOp::create(rewriter, loc, f64Type, llvm::APFloat(0.0));
+      auto c255F64 = mlir::arith::ConstantFloatOp::create(rewriter, loc, f64Type, llvm::APFloat(255.0));
+      auto clampedLow = mlir::arith::MaximumFOp::create(rewriter, loc, finalizedAcc, c0F64);
+      auto clampedHigh = mlir::arith::MinimumFOp::create(rewriter, loc, clampedLow, c255F64);
+      auto byteVal = mlir::arith::FPToUIOp::create(rewriter, loc, i8Type, clampedHigh);
 
-      auto cOffset = rewriter.create<mlir::arith::ConstantIndexOp>(loc, static_cast<int>(ch));
-      rewriter.create<mlir::memref::StoreOp>(loc, byteVal, output,
-                                             mlir::ValueRange{pixelRowIndex, pixelColIndex, cOffset});
+      auto cOffset = mlir::arith::ConstantIndexOp::create(rewriter, loc, static_cast<int>(ch));
+      mlir::memref::StoreOp::create(rewriter, loc, byteVal, output,
+                                    mlir::ValueRange{pixelRowIndex, pixelColIndex, cOffset});
     };
 
     finalizeChannel(Channel::R, kernelLoop.getResult(0));
     finalizeChannel(Channel::G, kernelLoop.getResult(1));
     finalizeChannel(Channel::B, kernelLoop.getResult(2));
 
-    auto c3 = rewriter.create<mlir::arith::ConstantIndexOp>(loc, 3);
+    auto c3 = mlir::arith::ConstantIndexOp::create(rewriter, loc, 3);
     auto alphaVal =
-        rewriter.create<mlir::memref::LoadOp>(loc, input, mlir::ValueRange{pixelRowIndex, pixelColIndex, c3});
-    rewriter.create<mlir::memref::StoreOp>(loc, alphaVal, output, mlir::ValueRange{pixelRowIndex, pixelColIndex, c3});
+        mlir::memref::LoadOp::create(rewriter, loc, input, mlir::ValueRange{pixelRowIndex, pixelColIndex, c3});
+    mlir::memref::StoreOp::create(rewriter, loc, alphaVal, output, mlir::ValueRange{pixelRowIndex, pixelColIndex, c3});
 
     rewriter.setInsertionPointAfter(pixelLoop);
     rewriter.replaceOp(rawOp, output);
@@ -365,41 +368,41 @@ struct ElementWiseBinaryOpToAffine : mlir::OpInterfaceConversionPattern<ElementW
     auto i8Type = rewriter.getI8Type();
     auto indexType = rewriter.getIndexType();
 
-    mlir::Value lhsHeight = rewriter.create<mlir::memref::DimOp>(loc, lhsImage, 0);
-    mlir::Value lhsWidth = rewriter.create<mlir::memref::DimOp>(loc, lhsImage, 1);
+    mlir::Value lhsHeight = mlir::memref::DimOp::create(rewriter, loc, lhsImage, 0);
+    mlir::Value lhsWidth = mlir::memref::DimOp::create(rewriter, loc, lhsImage, 1);
 
-    mlir::Value rhsHeight = rewriter.create<mlir::memref::DimOp>(loc, rhsImage, 0);
-    mlir::Value rhsWidth = rewriter.create<mlir::memref::DimOp>(loc, rhsImage, 1);
+    mlir::Value rhsHeight = mlir::memref::DimOp::create(rewriter, loc, rhsImage, 0);
+    mlir::Value rhsWidth = mlir::memref::DimOp::create(rewriter, loc, rhsImage, 1);
 
     // Compare dimensions and abort if they don't match
-    auto widthMismatch = rewriter.create<mlir::arith::CmpIOp>(loc, mlir::arith::CmpIPredicate::ne, lhsWidth, rhsWidth);
+    auto widthMismatch = mlir::arith::CmpIOp::create(rewriter, loc, mlir::arith::CmpIPredicate::ne, lhsWidth, rhsWidth);
     auto heightMismatch =
-        rewriter.create<mlir::arith::CmpIOp>(loc, mlir::arith::CmpIPredicate::ne, lhsHeight, rhsHeight);
-    auto dimMismatch = rewriter.create<mlir::arith::OrIOp>(loc, widthMismatch, heightMismatch);
-    auto ifDimMismatch = rewriter.create<mlir::scf::IfOp>(loc, dimMismatch.getResult(), false);
+        mlir::arith::CmpIOp::create(rewriter, loc, mlir::arith::CmpIPredicate::ne, lhsHeight, rhsHeight);
+    auto dimMismatch = mlir::arith::OrIOp::create(rewriter, loc, widthMismatch, heightMismatch);
+    auto ifDimMismatch = mlir::scf::IfOp::create(rewriter, loc, dimMismatch.getResult(), false);
     rewriter.setInsertionPointToStart(ifDimMismatch.thenBlock());
-    rewriter.create<mlir::func::CallOp>(loc, "abort", mlir::TypeRange{}, mlir::ValueRange{});
+    mlir::func::CallOp::create(rewriter, loc, "abort", mlir::TypeRange{}, mlir::ValueRange{});
 
     rewriter.setInsertionPointAfter(ifDimMismatch);
 
     if (auto blendOp = mlir::dyn_cast<BlendOp>(rawOp)) {
       mlir::Value weight = blendOp.getWeight();
       if (!weight.getDefiningOp<mlir::arith::ConstantFloatOp>()) {
-        mlir::Value tooLow = rewriter.create<mlir::arith::CmpFOp>(loc, mlir::arith::CmpFPredicate::OLT, weight,
-                                                                   createFloatConstant(rewriter, loc, 0.0));
-        mlir::Value tooHigh = rewriter.create<mlir::arith::CmpFOp>(loc, mlir::arith::CmpFPredicate::OGT, weight,
-                                                                    createFloatConstant(rewriter, loc, 1.0));
-        mlir::Value outOfRange = rewriter.create<mlir::arith::OrIOp>(loc, tooLow, tooHigh);
-        auto ifOutOfRange = rewriter.create<mlir::scf::IfOp>(loc, outOfRange, /*withElseRegion=*/false);
+        mlir::Value tooLow = mlir::arith::CmpFOp::create(rewriter, loc, mlir::arith::CmpFPredicate::OLT, weight,
+                                                         createFloatConstant(rewriter, loc, 0.0));
+        mlir::Value tooHigh = mlir::arith::CmpFOp::create(rewriter, loc, mlir::arith::CmpFPredicate::OGT, weight,
+                                                          createFloatConstant(rewriter, loc, 1.0));
+        mlir::Value outOfRange = mlir::arith::OrIOp::create(rewriter, loc, tooLow, tooHigh);
+        auto ifOutOfRange = mlir::scf::IfOp::create(rewriter, loc, outOfRange, /*withElseRegion=*/false);
         rewriter.setInsertionPointToStart(ifOutOfRange.thenBlock());
-        rewriter.create<mlir::func::CallOp>(loc, "abort", mlir::TypeRange{}, mlir::ValueRange{});
+        mlir::func::CallOp::create(rewriter, loc, "abort", mlir::TypeRange{}, mlir::ValueRange{});
         rewriter.setInsertionPointAfter(ifOutOfRange);
       }
     }
 
     auto kDynamic = mlir::ShapedType::kDynamic;
-    auto output = rewriter.create<mlir::memref::AllocOp>(loc, mlir::MemRefType::get({kDynamic, kDynamic, 4}, i8Type),
-                                                         mlir::ValueRange{lhsHeight, lhsWidth});
+    auto output = mlir::memref::AllocOp::create(rewriter, loc, mlir::MemRefType::get({kDynamic, kDynamic, 4}, i8Type),
+                                                mlir::ValueRange{lhsHeight, lhsWidth});
 
     auto pixelLoop = createAffineParallel(rewriter, loc, {lhsHeight, lhsWidth});
     rewriter.setInsertionPointToStart(pixelLoop.getBody());
@@ -408,17 +411,17 @@ struct ElementWiseBinaryOpToAffine : mlir::OpInterfaceConversionPattern<ElementW
     mlir::Value pixelColIndex = pixelLoop.getIVs()[1];
 
     auto processChannel = [&](Channel ch) {
-      auto cOffset = rewriter.create<mlir::arith::ConstantIndexOp>(loc, static_cast<int>(ch));
+      auto cOffset = mlir::arith::ConstantIndexOp::create(rewriter, loc, static_cast<int>(ch));
 
-      auto lhsByte =
-          rewriter.create<mlir::memref::LoadOp>(loc, lhsImage, mlir::ValueRange{pixelRowIndex, pixelColIndex, cOffset});
-      auto rhsByte =
-          rewriter.create<mlir::memref::LoadOp>(loc, rhsImage, mlir::ValueRange{pixelRowIndex, pixelColIndex, cOffset});
+      auto lhsByte = mlir::memref::LoadOp::create(rewriter, loc, lhsImage,
+                                                  mlir::ValueRange{pixelRowIndex, pixelColIndex, cOffset});
+      auto rhsByte = mlir::memref::LoadOp::create(rewriter, loc, rhsImage,
+                                                  mlir::ValueRange{pixelRowIndex, pixelColIndex, cOffset});
 
       auto resultByte = op.transformPixels(rewriter, loc, lhsByte, rhsByte, ch);
 
-      rewriter.create<mlir::memref::StoreOp>(loc, resultByte, output,
-                                             mlir::ValueRange{pixelRowIndex, pixelColIndex, cOffset});
+      mlir::memref::StoreOp::create(rewriter, loc, resultByte, output,
+                                    mlir::ValueRange{pixelRowIndex, pixelColIndex, cOffset});
     };
 
     processChannel(Channel::R);
@@ -454,12 +457,12 @@ struct ElementWiseUnaryOpToAffine : mlir::OpInterfaceConversionPattern<ElementWi
 
     auto i8Type = rewriter.getI8Type();
 
-    mlir::Value inputHeight = rewriter.create<mlir::memref::DimOp>(loc, input, 0);
-    mlir::Value inputWidth = rewriter.create<mlir::memref::DimOp>(loc, input, 1);
+    mlir::Value inputHeight = mlir::memref::DimOp::create(rewriter, loc, input, 0);
+    mlir::Value inputWidth = mlir::memref::DimOp::create(rewriter, loc, input, 1);
 
     auto kDynamic = mlir::ShapedType::kDynamic;
-    auto output = rewriter.create<mlir::memref::AllocOp>(loc, mlir::MemRefType::get({kDynamic, kDynamic, 4}, i8Type),
-                                                         mlir::ValueRange{inputHeight, inputWidth});
+    auto output = mlir::memref::AllocOp::create(rewriter, loc, mlir::MemRefType::get({kDynamic, kDynamic, 4}, i8Type),
+                                                mlir::ValueRange{inputHeight, inputWidth});
 
     auto pixelLoop = createAffineParallel(rewriter, loc, {inputHeight, inputWidth});
     rewriter.setInsertionPointToStart(pixelLoop.getBody());
@@ -468,28 +471,28 @@ struct ElementWiseUnaryOpToAffine : mlir::OpInterfaceConversionPattern<ElementWi
     mlir::Value pixelColIndex = pixelLoop.getIVs()[1];
 
     auto processChannel = [&](Channel ch) {
-      auto cOffset = rewriter.create<mlir::arith::ConstantIndexOp>(loc, static_cast<int>(ch));
+      auto cOffset = mlir::arith::ConstantIndexOp::create(rewriter, loc, static_cast<int>(ch));
 
       auto inputByte =
-          rewriter.create<mlir::memref::LoadOp>(loc, input, mlir::ValueRange{pixelRowIndex, pixelColIndex, cOffset});
+          mlir::memref::LoadOp::create(rewriter, loc, input, mlir::ValueRange{pixelRowIndex, pixelColIndex, cOffset});
 
       mlir::Value finalValue;
       if (ch != Channel::A) {
         // Convert to float64 for the interface's transformPixel computation, then cast back to i8
-        auto inputF64 = rewriter.create<mlir::arith::UIToFPOp>(loc, rewriter.getF64Type(), inputByte);
+        auto inputF64 = mlir::arith::UIToFPOp::create(rewriter, loc, rewriter.getF64Type(), inputByte);
         mlir::Value transformedF64 = op.transformPixel(rewriter, loc, inputF64);
 
-        auto c0F64 = rewriter.create<mlir::arith::ConstantFloatOp>(loc, rewriter.getF64Type(), llvm::APFloat(0.0));
-        auto c255F64 = rewriter.create<mlir::arith::ConstantFloatOp>(loc, rewriter.getF64Type(), llvm::APFloat(255.0));
-        auto clampedLow = rewriter.create<mlir::arith::MaximumFOp>(loc, transformedF64, c0F64);
-        auto clampedHigh = rewriter.create<mlir::arith::MinimumFOp>(loc, clampedLow, c255F64);
-        finalValue = rewriter.create<mlir::arith::FPToUIOp>(loc, i8Type, clampedHigh);
+        auto c0F64 = mlir::arith::ConstantFloatOp::create(rewriter, loc, rewriter.getF64Type(), llvm::APFloat(0.0));
+        auto c255F64 = mlir::arith::ConstantFloatOp::create(rewriter, loc, rewriter.getF64Type(), llvm::APFloat(255.0));
+        auto clampedLow = mlir::arith::MaximumFOp::create(rewriter, loc, transformedF64, c0F64);
+        auto clampedHigh = mlir::arith::MinimumFOp::create(rewriter, loc, clampedLow, c255F64);
+        finalValue = mlir::arith::FPToUIOp::create(rewriter, loc, i8Type, clampedHigh);
       } else {
         finalValue = inputByte;
       }
 
-      rewriter.create<mlir::memref::StoreOp>(loc, finalValue, output,
-                                             mlir::ValueRange{pixelRowIndex, pixelColIndex, cOffset});
+      mlir::memref::StoreOp::create(rewriter, loc, finalValue, output,
+                                    mlir::ValueRange{pixelRowIndex, pixelColIndex, cOffset});
     };
 
     processChannel(Channel::R);
@@ -519,24 +522,24 @@ struct CropToAffine : mlir::OpConversionPattern<CropOp> {
       return mlir::failure();
     }
 
-    mlir::Value inputHeight = rewriter.create<mlir::memref::DimOp>(loc, input, 0);
-    mlir::Value inputWidth = rewriter.create<mlir::memref::DimOp>(loc, input, 1);
+    mlir::Value inputHeight = mlir::memref::DimOp::create(rewriter, loc, input, 0);
+    mlir::Value inputWidth = mlir::memref::DimOp::create(rewriter, loc, input, 1);
     (void)inputWidth;
     (void)inputHeight;
 
     mlir::Value xI32 = adaptor.getX();
     mlir::Value yI32 = adaptor.getY();
-    mlir::Value cropWI32 = rewriter.create<mlir::arith::TruncIOp>(loc, rewriter.getI32Type(), adaptor.getWidth());
-    mlir::Value cropHI32 = rewriter.create<mlir::arith::TruncIOp>(loc, rewriter.getI32Type(), adaptor.getHeight());
+    mlir::Value cropWI32 = mlir::arith::TruncIOp::create(rewriter, loc, rewriter.getI32Type(), adaptor.getWidth());
+    mlir::Value cropHI32 = mlir::arith::TruncIOp::create(rewriter, loc, rewriter.getI32Type(), adaptor.getHeight());
 
-    mlir::Value xIndex = rewriter.create<mlir::arith::IndexCastOp>(loc, indexType, xI32);
-    mlir::Value yIndex = rewriter.create<mlir::arith::IndexCastOp>(loc, indexType, yI32);
-    mlir::Value cropW = rewriter.create<mlir::arith::IndexCastOp>(loc, indexType, cropWI32);
-    mlir::Value cropH = rewriter.create<mlir::arith::IndexCastOp>(loc, indexType, cropHI32);
+    mlir::Value xIndex = mlir::arith::IndexCastOp::create(rewriter, loc, indexType, xI32);
+    mlir::Value yIndex = mlir::arith::IndexCastOp::create(rewriter, loc, indexType, yI32);
+    mlir::Value cropW = mlir::arith::IndexCastOp::create(rewriter, loc, indexType, cropWI32);
+    mlir::Value cropH = mlir::arith::IndexCastOp::create(rewriter, loc, indexType, cropHI32);
 
     auto kDynamic = mlir::ShapedType::kDynamic;
-    auto output = rewriter.create<mlir::memref::AllocOp>(loc, mlir::MemRefType::get({kDynamic, kDynamic, 4}, i8Type),
-                                                         mlir::ValueRange{cropH, cropW});
+    auto output = mlir::memref::AllocOp::create(rewriter, loc, mlir::MemRefType::get({kDynamic, kDynamic, 4}, i8Type),
+                                                mlir::ValueRange{cropH, cropW});
 
     auto pixelLoop = createAffineParallel(rewriter, loc, {cropH, cropW});
     rewriter.setInsertionPointToStart(pixelLoop.getBody());
@@ -545,15 +548,15 @@ struct CropToAffine : mlir::OpConversionPattern<CropOp> {
     mlir::Value outCol = pixelLoop.getIVs()[1];
 
     // Map output pixel (outRow, outCol) to input pixel (srcRow, srcCol)
-    mlir::Value srcRow = rewriter.create<mlir::arith::AddIOp>(loc, yIndex, outRow);
-    mlir::Value srcCol = rewriter.create<mlir::arith::AddIOp>(loc, xIndex, outCol);
+    mlir::Value srcRow = mlir::arith::AddIOp::create(rewriter, loc, yIndex, outRow);
+    mlir::Value srcCol = mlir::arith::AddIOp::create(rewriter, loc, xIndex, outCol);
 
     auto copyChannel = [&](Channel ch) {
-      auto cOffset = rewriter.create<mlir::arith::ConstantIndexOp>(loc, static_cast<int>(ch));
+      auto cOffset = mlir::arith::ConstantIndexOp::create(rewriter, loc, static_cast<int>(ch));
 
-      auto srcVal = rewriter.create<mlir::memref::LoadOp>(loc, input, mlir::ValueRange{srcRow, srcCol, cOffset});
+      auto srcVal = mlir::memref::LoadOp::create(rewriter, loc, input, mlir::ValueRange{srcRow, srcCol, cOffset});
 
-      rewriter.create<mlir::memref::StoreOp>(loc, srcVal, output, mlir::ValueRange{outRow, outCol, cOffset});
+      mlir::memref::StoreOp::create(rewriter, loc, srcVal, output, mlir::ValueRange{outRow, outCol, cOffset});
     };
 
     copyChannel(Channel::R);
@@ -590,13 +593,13 @@ struct PiccelerToAffinePass : public impl::PiccelerToAffineBase<PiccelerToAffine
 
     if (!module.lookupSymbol<mlir::func::FuncOp>("piccelerCreateImage")) {
       auto funcType = builder.getFunctionType({i32Type, i32Type}, ptrType);
-      auto func = builder.create<mlir::func::FuncOp>(loc, "piccelerCreateImage", funcType);
+      auto func = mlir::func::FuncOp::create(builder, loc, "piccelerCreateImage", funcType);
       func.setPrivate();
     }
 
     if (!module.lookupSymbol<mlir::func::FuncOp>("abort")) {
       auto abortType = builder.getFunctionType({}, {});
-      auto func = builder.create<mlir::func::FuncOp>(loc, "abort", abortType);
+      auto func = mlir::func::FuncOp::create(builder, loc, "abort", abortType);
       func.setPrivate();
     }
 
@@ -608,7 +611,7 @@ struct PiccelerToAffinePass : public impl::PiccelerToAffineBase<PiccelerToAffine
 
     typeConverter.addSourceMaterialization([&](mlir::OpBuilder &builder, mlir::Type resultType, mlir::ValueRange inputs,
                                                mlir::Location loc) -> mlir::Value {
-      return builder.create<mlir::UnrealizedConversionCastOp>(loc, resultType, inputs).getResult(0);
+      return mlir::UnrealizedConversionCastOp::create(builder, loc, resultType, inputs).getResult(0);
     });
 
     mlir::ConversionTarget target(*ctx);
