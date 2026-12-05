@@ -27,7 +27,7 @@ mlir::func::FuncOp ensureTraceFunc(mlir::ModuleOp module, mlir::OpBuilder &build
   mlir::OpBuilder::InsertionGuard guard(builder);
   builder.setInsertionPointToStart(module.getBody());
   auto funcType = builder.getFunctionType({stringType, builder.getI32Type(), builder.getI16Type()}, {});
-  auto func = builder.create<mlir::func::FuncOp>(module.getLoc(), name, funcType);
+  auto func = mlir::func::FuncOp::create(builder, module.getLoc(), name, funcType);
   func.setPrivate();
   return func;
 }
@@ -67,13 +67,13 @@ struct PiccelerAddProfilingPass : public impl::PiccelerAddProfilingBase<Picceler
       auto nameAttr = builder.getStringAttr(op->getName().getStringRef());
 
       builder.setInsertionPoint(op);
-      auto nameConst = builder.create<StringConstOp>(loc, stringType, nameAttr);
-      auto indexConst = builder.create<mlir::arith::ConstantIntOp>(loc, static_cast<int64_t>(opIndex), 32);
-      auto trackConst = builder.create<mlir::arith::ConstantIntOp>(loc, 0, 16);
-      builder.create<mlir::func::CallOp>(loc, beginFunc, mlir::ValueRange{nameConst, indexConst, trackConst});
+      auto nameConst = StringConstOp::create(builder, loc, stringType, nameAttr);
+      auto indexConst = mlir::arith::ConstantIntOp::create(builder, loc, static_cast<int64_t>(opIndex), 32);
+      auto trackConst = mlir::arith::ConstantIntOp::create(builder, loc, 0, 16);
+      mlir::func::CallOp::create(builder, loc, beginFunc, mlir::ValueRange{nameConst, indexConst, trackConst});
 
       builder.setInsertionPointAfter(op);
-      builder.create<mlir::func::CallOp>(loc, endFunc, mlir::ValueRange{nameConst, indexConst, trackConst});
+      mlir::func::CallOp::create(builder, loc, endFunc, mlir::ValueRange{nameConst, indexConst, trackConst});
 
       ++opIndex;
     }

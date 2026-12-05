@@ -81,21 +81,21 @@ mlir::Value BlendOp::transformPixels(mlir::OpBuilder &builder, mlir::Location lo
   auto f64Type = builder.getF64Type();
   auto i8Type = builder.getI8Type();
 
-  mlir::Value lhsPixelAsF64 = builder.create<mlir::arith::UIToFPOp>(loc, f64Type, lhsPixel);
-  mlir::Value rhsPixelAsF64 = builder.create<mlir::arith::UIToFPOp>(loc, f64Type, rhsPixel);
+  mlir::Value lhsPixelAsF64 = mlir::arith::UIToFPOp::create(builder, loc, f64Type, lhsPixel);
+  mlir::Value rhsPixelAsF64 = mlir::arith::UIToFPOp::create(builder, loc, f64Type, rhsPixel);
   mlir::Value weightValue = getWeight();
   mlir::Value one = createFloatConstant(builder, loc, 1.0);
 
-  mlir::Value lhsPart = builder.create<mlir::arith::MulFOp>(loc, lhsPixelAsF64, weightValue);
-  mlir::Value oneMinusWeight = builder.create<mlir::arith::SubFOp>(loc, one, weightValue);
-  mlir::Value rhsPart = builder.create<mlir::arith::MulFOp>(loc, rhsPixelAsF64, oneMinusWeight);
-  mlir::Value blendedPixel = builder.create<mlir::arith::AddFOp>(loc, lhsPart, rhsPart);
+  mlir::Value lhsPart = mlir::arith::MulFOp::create(builder, loc, lhsPixelAsF64, weightValue);
+  mlir::Value oneMinusWeight = mlir::arith::SubFOp::create(builder, loc, one, weightValue);
+  mlir::Value rhsPart = mlir::arith::MulFOp::create(builder, loc, rhsPixelAsF64, oneMinusWeight);
+  mlir::Value blendedPixel = mlir::arith::AddFOp::create(builder, loc, lhsPart, rhsPart);
 
   mlir::Value zero = createFloatConstant(builder, loc, 0.0);
   mlir::Value maxByte = createFloatConstant(builder, loc, 255.0);
-  mlir::Value clampedLow = builder.create<mlir::arith::MaximumFOp>(loc, blendedPixel, zero);
-  mlir::Value clampedHigh = builder.create<mlir::arith::MinimumFOp>(loc, clampedLow, maxByte);
-  return builder.create<mlir::arith::FPToUIOp>(loc, i8Type, clampedHigh);
+  mlir::Value clampedLow = mlir::arith::MaximumFOp::create(builder, loc, blendedPixel, zero);
+  mlir::Value clampedHigh = mlir::arith::MinimumFOp::create(builder, loc, clampedLow, maxByte);
+  return mlir::arith::FPToUIOp::create(builder, loc, i8Type, clampedHigh);
 }
 
 } // namespace picceler

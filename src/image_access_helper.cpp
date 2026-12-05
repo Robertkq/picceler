@@ -21,25 +21,25 @@ mlir::Value ImageAccessHelper::getFieldAddr(int32_t index) {
   indices.push_back(0);
   indices.push_back(index);
 
-  return _builder.create<mlir::LLVM::GEPOp>(_loc,
-                                            ptrType,    // Result is a pointer to the field
-                                            structType, // The layout we are indexing into
-                                            _structPtr, // The base opaque pointer
-                                            indices);
+  return mlir::LLVM::GEPOp::create(_builder, _loc,
+                                   ptrType,    // Result is a pointer to the field
+                                   structType, // The layout we are indexing into
+                                   _structPtr, // The base opaque pointer
+                                   indices);
 }
 
 mlir::Value ImageAccessHelper::getWidth() {
   mlir::Type i32 = mlir::IntegerType::get(_builder.getContext(), 32);
-  return _builder.create<mlir::LLVM::LoadOp>(_loc, i32, getFieldAddr(0));
+  return mlir::LLVM::LoadOp::create(_builder, _loc, i32, getFieldAddr(0));
 }
 
 mlir::Value ImageAccessHelper::getHeight() {
   mlir::Type i32 = mlir::IntegerType::get(_builder.getContext(), 32);
-  return _builder.create<mlir::LLVM::LoadOp>(_loc, i32, getFieldAddr(1));
+  return mlir::LLVM::LoadOp::create(_builder, _loc, i32, getFieldAddr(1));
 }
 
 mlir::Value ImageAccessHelper::getDataPtr() {
   mlir::Type ptrType = mlir::LLVM::LLVMPointerType::get(_builder.getContext());
-  return _builder.create<mlir::LLVM::LoadOp>(_loc, ptrType, getFieldAddr(2));
+  return mlir::LLVM::LoadOp::create(_builder, _loc, ptrType, getFieldAddr(2));
 }
 } // namespace picceler

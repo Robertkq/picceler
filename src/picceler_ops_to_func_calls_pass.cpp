@@ -40,7 +40,7 @@ mlir::func::FuncOp ensureRuntimeFunc(mlir::ModuleOp module, mlir::StringRef name
   mlir::OpBuilder::InsertionGuard guard(rewriter);
   rewriter.setInsertionPointToStart(module.getBody());
   auto funcType = rewriter.getFunctionType(inputs, results);
-  func = rewriter.create<mlir::func::FuncOp>(loc, name, funcType);
+  func = mlir::func::FuncOp::create(rewriter, loc, name, funcType);
   func.setPrivate();
   return func;
 }
@@ -63,8 +63,8 @@ mlir::Value buildImageMemref(mlir::PatternRewriter &rewriter, mlir::Location loc
 
   mlir::MemRefDescriptor desc = mlir::MemRefDescriptor::poison(rewriter, loc, descTy);
 
-  auto c4 = rewriter.create<mlir::arith::ConstantIntOp>(loc, 4, 64).getResult();
-  auto rowStride = rewriter.create<mlir::arith::MulIOp>(loc, widthI64, c4).getResult();
+  auto c4 = mlir::arith::ConstantIntOp::create(rewriter, loc, 4, 64).getResult();
+  auto rowStride = mlir::arith::MulIOp::create(rewriter, loc, widthI64, c4).getResult();
 
   desc.setAllocatedPtr(rewriter, loc, dataPtr);
   desc.setAlignedPtr(rewriter, loc, dataPtr);
@@ -76,7 +76,7 @@ mlir::Value buildImageMemref(mlir::PatternRewriter &rewriter, mlir::Location loc
   desc.setConstantStride(rewriter, loc, 1, 4);
   desc.setConstantStride(rewriter, loc, 2, 1);
 
-  return rewriter.create<mlir::UnrealizedConversionCastOp>(loc, targetMemRefType, mlir::Value(desc)).getResult(0);
+  return mlir::UnrealizedConversionCastOp::create(rewriter, loc, targetMemRefType, mlir::Value(desc)).getResult(0);
 }
 
 struct LoadImageToCall : public mlir::OpConversionPattern<LoadImageOp> {
@@ -99,22 +99,23 @@ struct LoadImageToCall : public mlir::OpConversionPattern<LoadImageOp> {
                                 /*inputs=*/{stringType, ptrTy, ptrTy, ptrTy},
                                 /*results=*/{}, rewriter, loc);
 
-    auto c1_i32 = rewriter.create<mlir::arith::ConstantIntOp>(loc, 1, 32).getResult();
+    auto c1_i32 = mlir::arith::ConstantIntOp::create(rewriter, loc, 1, 32).getResult();
 
     // LLVM alloca signature in your build expects:
     // (resultType, elementType, arraySize, alignment)
-    auto dataSlot = rewriter.create<mlir::LLVM::AllocaOp>(loc, ptrTy, ptrTy, c1_i32, /*alignment=*/0);
-    auto hSlot = rewriter.create<mlir::LLVM::AllocaOp>(loc, ptrTy, i64Ty, c1_i32, /*alignment=*/0);
-    auto wSlot = rewriter.create<mlir::LLVM::AllocaOp>(loc, ptrTy, i64Ty, c1_i32, /*alignment=*/0);
+    auto dataSlot = mlir::LLVM::AllocaOp::create(rewriter, loc, ptrTy, ptrTy, c1_i32, /*alignment=*/0);
+    auto hSlot = mlir::LLVM::AllocaOp::create(rewriter, loc, ptrTy, i64Ty, c1_i32, /*alignment=*/0);
+    auto wSlot = mlir::LLVM::AllocaOp::create(rewriter, loc, ptrTy, i64Ty, c1_i32, /*alignment=*/0);
 
     // call runtime
-    rewriter.create<mlir::func::CallOp>(
-        loc, fn, mlir::ValueRange{adaptor.getFilename(), dataSlot.getResult(), hSlot.getResult(), wSlot.getResult()});
+    mlir::func::CallOp::create(
+        rewriter, loc, fn,
+        mlir::ValueRange{adaptor.getFilename(), dataSlot.getResult(), hSlot.getResult(), wSlot.getResult()});
 
     // loads return ops; take Value via getResult()
-    auto dataPtr = rewriter.create<mlir::LLVM::LoadOp>(loc, ptrTy, dataSlot.getResult()).getResult();
-    auto h64 = rewriter.create<mlir::LLVM::LoadOp>(loc, i64Ty, hSlot.getResult()).getResult();
-    auto w64 = rewriter.create<mlir::LLVM::LoadOp>(loc, i64Ty, wSlot.getResult()).getResult();
+    auto dataPtr = mlir::LLVM::LoadOp::create(rewriter, loc, ptrTy, dataSlot.getResult()).getResult();
+    auto h64 = mlir::LLVM::LoadOp::create(rewriter, loc, i64Ty, hSlot.getResult()).getResult();
+    auto w64 = mlir::LLVM::LoadOp::create(rewriter, loc, i64Ty, wSlot.getResult()).getResult();
 
     auto result = buildImageMemref(rewriter, loc, dataPtr, h64, w64);
 
@@ -140,17 +141,17 @@ struct ShowImageToCall : public mlir::OpConversionPattern<ShowImageOp> {
 
     mlir::Value img = adaptor.getInput(); // memref<?x?x4xi8>
 
-    auto ptrIdx = rewriter.create<mlir::memref::ExtractAlignedPointerAsIndexOp>(loc, img);
-    auto ptrI64 = rewriter.create<mlir::arith::IndexCastOp>(loc, rewriter.getI64Type(), ptrIdx);
-    auto dataPtr = rewriter.create<mlir::LLVM::IntToPtrOp>(loc, ptrType, ptrI64.getResult());
+    auto ptrIdx = mlir::memref::ExtractAlignedPointerAsIndexOp::create(rewriter, loc, img);
+    auto ptrI64 = mlir::arith::IndexCastOp::create(rewriter, loc, rewriter.getI64Type(), ptrIdx);
+    auto dataPtr = mlir::LLVM::IntToPtrOp::create(rewriter, loc, ptrType, ptrI64.getResult());
 
-    auto heightIdx = rewriter.create<mlir::memref::DimOp>(loc, img, 0);
-    auto widthIdx = rewriter.create<mlir::memref::DimOp>(loc, img, 1);
-    auto height32 = rewriter.create<mlir::arith::IndexCastOp>(loc, i32Type, heightIdx);
-    auto width32 = rewriter.create<mlir::arith::IndexCastOp>(loc, i32Type, widthIdx);
+    auto heightIdx = mlir::memref::DimOp::create(rewriter, loc, img, 0);
+    auto widthIdx = mlir::memref::DimOp::create(rewriter, loc, img, 1);
+    auto height32 = mlir::arith::IndexCastOp::create(rewriter, loc, i32Type, heightIdx);
+    auto width32 = mlir::arith::IndexCastOp::create(rewriter, loc, i32Type, widthIdx);
 
     auto func = ensureRuntimeFunc(module, "piccelerShowImage", {ptrType, i32Type, i32Type}, {}, rewriter, loc);
-    auto call = rewriter.create<mlir::func::CallOp>(loc, func, mlir::ValueRange{dataPtr, width32, height32});
+    auto call = mlir::func::CallOp::create(rewriter, loc, func, mlir::ValueRange{dataPtr, width32, height32});
 
     rewriter.replaceOp(op, call.getResults());
     return mlir::success();
@@ -176,19 +177,19 @@ struct SaveImageToCall : public mlir::OpConversionPattern<SaveImageOp> {
 
     mlir::Value img = adaptor.getInput(); // memref<?x?x4xi8>
 
-    auto ptrIdx = rewriter.create<mlir::memref::ExtractAlignedPointerAsIndexOp>(loc, img);
-    auto ptrI64 = rewriter.create<mlir::arith::IndexCastOp>(loc, rewriter.getI64Type(), ptrIdx);
-    auto dataPtr = rewriter.create<mlir::LLVM::IntToPtrOp>(loc, ptrType, ptrI64.getResult());
+    auto ptrIdx = mlir::memref::ExtractAlignedPointerAsIndexOp::create(rewriter, loc, img);
+    auto ptrI64 = mlir::arith::IndexCastOp::create(rewriter, loc, rewriter.getI64Type(), ptrIdx);
+    auto dataPtr = mlir::LLVM::IntToPtrOp::create(rewriter, loc, ptrType, ptrI64.getResult());
 
     auto height32 =
-        rewriter.create<mlir::arith::IndexCastOp>(loc, i32Type, rewriter.create<mlir::memref::DimOp>(loc, img, 0));
+        mlir::arith::IndexCastOp::create(rewriter, loc, i32Type, mlir::memref::DimOp::create(rewriter, loc, img, 0));
     auto width32 =
-        rewriter.create<mlir::arith::IndexCastOp>(loc, i32Type, rewriter.create<mlir::memref::DimOp>(loc, img, 1));
+        mlir::arith::IndexCastOp::create(rewriter, loc, i32Type, mlir::memref::DimOp::create(rewriter, loc, img, 1));
 
     auto func =
         ensureRuntimeFunc(module, "piccelerSaveImage", {ptrType, i32Type, i32Type, stringType}, {}, rewriter, loc);
-    auto call = rewriter.create<mlir::func::CallOp>(
-        loc, func, mlir::ValueRange{dataPtr, width32, height32, adaptor.getFilename()});
+    auto call = mlir::func::CallOp::create(rewriter, loc, func,
+                                           mlir::ValueRange{dataPtr, width32, height32, adaptor.getFilename()});
 
     rewriter.replaceOp(op, call.getResults());
     return mlir::success();
@@ -211,7 +212,7 @@ struct ReadNumberToCall : public mlir::OpConversionPattern<ReadNumberOp> {
     llvm::SmallVector<mlir::Value, 2> args;
     args.push_back(adaptor.getPrompt());
 
-    auto call = rewriter.create<mlir::func::CallOp>(loc, func, args);
+    auto call = mlir::func::CallOp::create(rewriter, loc, func, args);
     rewriter.replaceOp(op, call.getResults());
 
     return mlir::success();
@@ -233,7 +234,7 @@ struct ReadStringToCall : mlir::OpConversionPattern<ReadStringOp> {
     llvm::SmallVector<mlir::Value, 2> args;
     args.push_back(adaptor.getPrompt());
 
-    auto call = rewriter.create<mlir::func::CallOp>(loc, func, args);
+    auto call = mlir::func::CallOp::create(rewriter, loc, func, args);
     rewriter.replaceOp(op, call.getResults());
 
     return mlir::success();
@@ -291,20 +292,20 @@ struct PrintToCalls : mlir::OpConversionPattern<PrintOp> {
   void callFormatStringLiteral(mlir::ConversionPatternRewriter &rewriter, mlir::Location loc,
                                const std::string &str) const {
     auto stringType = StringType::get(rewriter.getContext());
-    auto string = rewriter.create<StringConstOp>(loc, stringType, mlir::StringAttr::get(rewriter.getContext(), str));
+    auto string = StringConstOp::create(rewriter, loc, stringType, mlir::StringAttr::get(rewriter.getContext(), str));
     callFormatString(rewriter, loc, string.getResult());
   }
   void callFormatString(mlir::ConversionPatternRewriter &rewriter, mlir::Location loc,
                         mlir::TypedValue<StringType> value) const {
     auto module = rewriter.getInsertionBlock()->getParentOp()->getParentOfType<mlir::ModuleOp>();
     auto funcOp = ensureRuntimeFunc(module, "piccelerPrintString", {value.getType()}, {}, rewriter, loc);
-    rewriter.create<mlir::func::CallOp>(loc, funcOp, mlir::ValueRange{value});
+    mlir::func::CallOp::create(rewriter, loc, funcOp, mlir::ValueRange{value});
   }
   void callFormatFloat64(mlir::ConversionPatternRewriter &rewriter, mlir::Location loc,
                          mlir::TypedValue<mlir::Float64Type> value) const {
     auto module = rewriter.getInsertionBlock()->getParentOp()->getParentOfType<mlir::ModuleOp>();
     auto funcOp = ensureRuntimeFunc(module, "piccelerPrintFloat64", {value.getType()}, {}, rewriter, loc);
-    rewriter.create<mlir::func::CallOp>(loc, funcOp, mlir::ValueRange{value});
+    mlir::func::CallOp::create(rewriter, loc, funcOp, mlir::ValueRange{value});
   }
 
   std::vector<std::string> splitFormatString(const std::string &fmt) const {

@@ -21,8 +21,8 @@ mlir::LogicalResult BrightnessOp::verify() {
 
 mlir::Value BrightnessOp::transformPixel(mlir::OpBuilder &builder, mlir::Location loc, mlir::Value inputPixel) {
   mlir::Value offsetVal = getValue();
-  auto offsetF64 = builder.create<mlir::arith::SIToFPOp>(loc, builder.getF64Type(), offsetVal);
-  return builder.create<mlir::arith::AddFOp>(loc, inputPixel, offsetF64);
+  auto offsetF64 = mlir::arith::SIToFPOp::create(builder, loc, builder.getF64Type(), offsetVal);
+  return mlir::arith::AddFOp::create(builder, loc, inputPixel, offsetF64);
 }
 
 struct ChainedBrightnessPattern : public mlir::OpRewritePattern<BrightnessOp> {
@@ -47,7 +47,7 @@ struct ChainedBrightnessPattern : public mlir::OpRewritePattern<BrightnessOp> {
     int64_t combinedValue = prevVal.getSExtValue() + currentVal.getSExtValue();
 
     mlir::Location loc = op.getLoc();
-    auto newConstOp = rewriter.create<mlir::arith::ConstantIntOp>(loc, combinedValue, 64);
+    auto newConstOp = mlir::arith::ConstantIntOp::create(rewriter, loc, combinedValue, 64);
 
     rewriter.replaceOpWithNewOp<BrightnessOp>(op, op.getType(), prevBrightnessOp.getInput(), newConstOp);
 

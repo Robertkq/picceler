@@ -54,7 +54,7 @@ mlir::Value DilateOp::initializeAccumulator(mlir::OpBuilder &builder, mlir::Loca
 
 mlir::Value DilateOp::accumulate(mlir::OpBuilder &builder, mlir::Location loc, mlir::Value currentAcc,
                                  mlir::Value pixelValue, mlir::Value) {
-  return builder.create<mlir::arith::MaximumFOp>(loc, currentAcc, pixelValue).getResult();
+  return mlir::arith::MaximumFOp::create(builder, loc, currentAcc, pixelValue).getResult();
 }
 
 mlir::Value DilateOp::finalizeAccumulator(mlir::OpBuilder &, mlir::Location, mlir::Value finalAcc) { return finalAcc; }
@@ -70,8 +70,8 @@ Result<std::pair<mlir::Value, mlir::Value>> DilateOp::getNeighborhoodSize(mlir::
   [[maybe_unused]] auto img = operands[0];
   auto radius = operands[1];
 
-  auto doubleRadius = builder.create<mlir::arith::AddIOp>(loc, radius, radius);
-  auto neighborhoodSize = builder.create<mlir::arith::AddIOp>(loc, doubleRadius, createIntConstant(builder, loc, 1));
+  auto doubleRadius = mlir::arith::AddIOp::create(builder, loc, radius, radius);
+  auto neighborhoodSize = mlir::arith::AddIOp::create(builder, loc, doubleRadius, createIntConstant(builder, loc, 1));
   return std::make_pair(neighborhoodSize, neighborhoodSize);
 }
 
