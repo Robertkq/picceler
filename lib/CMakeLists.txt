@@ -19,4 +19,5 @@ target_include_directories(${RUNTIME_LIB_NAME} PUBLIC
 
 target_link_libraries(${RUNTIME_LIB_NAME}
     ${OpenCV_LIBS}
+    spdlog::spdlog
 )

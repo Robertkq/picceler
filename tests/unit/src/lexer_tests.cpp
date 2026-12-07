@@ -262,6 +262,23 @@ b = 2
   EXPECT_EQ(tokens.back().type(), picceler::Token::Type::EOF_TOKEN);
 }
 
+TEST_F(LexerTest, FirstLineCommentIsIgnored) {
+  std::string_view code = R"(# This is an inline comment
+  a = 1
+  b = 2 
+  # This is another inline comment)";
+
+  auto tokens = tokenize(code);
+
+  std::vector<std::string> expectedValues = {"a", "=", "1", "b", "=", "2"};
+  ASSERT_EQ(tokens.size(), expectedValues.size() + 1);
+
+  for (size_t i = 0; i < expectedValues.size(); ++i) {
+    EXPECT_EQ(tokens[i].value(), expectedValues[i]);
+  }
+  EXPECT_EQ(tokens.back().type(), picceler::Token::Type::EOF_TOKEN);
+}
+
 TEST_F(LexerTest, ConsecutiveComments) {
   std::string_view code = R"(
 # Comment 1
