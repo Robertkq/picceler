@@ -154,21 +154,14 @@ Result<Token> Lexer::peekToken() {
 }
 
 void Lexer::skipWhitespaceAndComment() {
-  while(!eof()) 
-  {
-    if(isspace(peek()))
-    {
+  while (!eof()) {
+    if (isspace(peek())) {
       get();
-    }
-    else if(peek() == '#')
-    {
-      while(!eof() && peek() != '\n')
-      {
+    } else if (peek() == '#') {
+      while (!eof() && peek() != '\n') {
         get();
       }
-    }
-    else
-    {
+    } else {
       break;
     }
   }
